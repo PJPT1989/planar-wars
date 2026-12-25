@@ -2,11 +2,21 @@
 // map the rules use, only finer: heights and borders are smoothed so the 2 m cells do not show.
 import * as THREE from 'three';
 import { CELL } from './data.js';
-import { WATER, THICKET, CLIFF, PAVING, RAMP, rng } from './map.js';
+import { WATER, THICKET, CLIFF, PAVING, RAMP, BRIDGE, rng } from './map.js';
 import { shared, textures, loadModel, Batch, FOW } from './models.js';
 
 const F = 4, STEP_M = CELL / F, OUT = 24;                      // fine points per cell, metres apart, metres of land beyond the map
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/** What each map is dressed in: its thickets, loose rocks and small things, the land beyond the border, grass, sun and water. */
+export const THEMES = {
+  meadows: { thicket: ['oak1', 'oak2', 'oak3'], leaves: true, rock: 'boulder', pebble: 'pebbles', shrub: ['stump', 'pebbles', 'pebbles', 'pebbles'], grass: 34000, sun: 3.3, sky: .62, foam: 1 },
+  canals: { thicket: ['ruin1', 'ruin2', 'ruin3', 'ruin4', 'ruin1', 'ruin3'], square: true, rock: 'boulder', pebble: 'pebbles', shrub: ['lamppost'], beyond: 'city', edges: ['quay', 'bridge'], far: ['city1', 'city2', 'city3', 'city4'], grass: 26000, sun: 3.4, sky: 1.0, foam: .35, water: '#46788a', sat: .9 },
+  canyon: { thicket: ['pipe1', 'pipe2', 'pipe3', 'redrock', 'cactus'], rock: 'redrock', rockSize: 1.35, pebble: 'redpebbles', shrub: ['drybush', 'drybush', 'cactus'], beyond: 'rocks', far: ['mesa1', 'mesa2'], more: ['redrock', 'cactus'], grass: 0, sun: 3.4, sky: .7, foam: .6, sat: .66, light: 1.05 },
+  mirrex: { thicket: ['spire1', 'spire2', 'spire3', 'spire1', 'crag'], rock: 'crag', pebble: 'scrap', shrub: ['shards'], beyond: 'rocks', far: ['bigspire'], more: ['spire1', 'spire3', 'crag'], grass: 0, sun: 3.8, sky: 1.15, foam: 0, sat: .72, light: 1.25, rough: .52 },
+};
+/** Every model a map needs. */
+export const themeModels = (id) => { const t = THEMES[id]; return [...new Set([...t.thicket, t.rock, t.pebble, ...t.shrub, ...(t.far || []), ...(t.more || []), ...(t.edges || [])])]; };
 
 /** Smooth random hills and patches, -1..1. */
 function makeNoise(seed) {
@@ -35,7 +45,7 @@ const patchFow = (s) => {
 
 export class World {
   constructor(renderer, map) {
-    this.map = map; this.scene = new THREE.Scene(); this.size = map.size; this.renderer = renderer;
+    this.map = map; this.theme = THEMES[map.template.id]; this.scene = new THREE.Scene(); this.size = map.size; this.renderer = renderer;
     this.noise = makeNoise(map.seed + 11); this.batches = [];
     shared.uMap.value = this.size;
     this.light();
@@ -55,8 +65,8 @@ export class World {
     }));
     sky.add(dome);
     const pm = new THREE.PMREMGenerator(this.renderer);
-    s.environment = pm.fromScene(sky, .02).texture; s.environmentIntensity = .62; pm.dispose();
-    const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(t.sun), 3.3);
+    s.environment = pm.fromScene(sky, .02).texture; s.environmentIntensity = this.theme.sky; pm.dispose();
+    const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(t.sun), this.theme.sun);
     this.sunDir = new THREE.Vector3(-.52, .78, .42).normalize();
     shared.uSunDir.value.copy(this.sunDir);
     sun.castShadow = true; sun.shadow.bias = -.0005; sun.shadow.normalBias = .05; sun.shadow.radius = 2.2;
@@ -65,13 +75,13 @@ export class World {
 
   /** Smooth height, water depth and ground kinds at every 0.5 m. */
   fields() {
-    const m = this.map, n = m.n, W = this.W = n * F + 1, N = this.noise;
+    const m = this.map, n = m.n, W = this.W = n * F + 1, N = this.noise, built = !!this.theme.edges;    // canals have straight walls
     const mask = (kinds, r, times) => {
       const a = new Float32Array(W * W);
       for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) a[y * W + x] = kinds.includes(m.cells[Math.min(n - 1, y / F | 0) * n + Math.min(n - 1, x / F | 0)]) ? 1 : 0;
       return blur(a, W, r, times);
     };
-    const wet = mask([WATER], 3, 2), wood = mask([THICKET], 3, 2), cliff = mask([CLIFF], 2, 2), paved = mask([PAVING], 1, 1), ramp = mask([RAMP], 3, 2);
+    const wet = built ? mask([WATER], 1, 1) : mask([WATER], 3, 2), wood = mask([THICKET], 3, 2), cliff = mask([CLIFF], 2, 2), paved = mask([PAVING, BRIDGE], 1, 1), ramp = mask([RAMP], 3, 2);
     // worn earth round the start spots and the deposits
     const worn = new Float32Array(W * W), dab = (cx, cy, r, k) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(W - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, cx + r); x++) worn[y * W + x] = Math.max(worn[y * W + x], k * (1 - Math.hypot(x - cx, y - cy) / r)); };
     for (const r of m.resources) dab((r.x + .5) * F, (r.y + .5) * F, 2.3 * F, 1.25);
@@ -81,11 +91,12 @@ export class World {
     this.h = new Float32Array(W * W); this.kind = new Float32Array(W * W * 4);
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, wx = x * STEP_M, wy = y * STEP_M, a = N(wx * .11, wy * .11), b = N(wx * .33 + 50, wy * .33);
-      const w = wet[i] + b * .09, edge = ss(.28, .75, w);
-      this.h[i] = smooth[i] + (a * .16 + b * .05) * (1 - ss(.02, .3, wet[i])) - 1.25 * edge + cliff[i] * (b * .5 + .1);
+      const w = wet[i] + (built ? 0 : b * .09), edge = built ? ss(.5, .95, w) : ss(.28, .75, w);
+      this.h[i] = smooth[i] + (a * .16 + b * .05) * (built ? .25 : 1) * (1 - ss(.02, .3, wet[i])) - 1.25 * edge + cliff[i] * (b * .5 + .1);
       const dry = ss(.05, .55, N(wx * .045 + 9, wy * .045 + 3) + b * .3), k = i * 4;
-      this.kind[k] = dry * .85; this.kind[k + 1] = clamp(ss(.25, .75, worn[i] + b * .3) + ss(.35, .9, wood[i] + b * .25) * .75 + ramp[i] * .9 + ss(.12, .3, w) * .5 + ss(.5, .75, N(wx * .09 - 30, wy * .09)) * .55);
-      this.kind[k + 2] = ss(.2, .6, cliff[i] + b * .15); this.kind[k + 3] = ss(.3, .6, paved[i] + b * .1);
+      this.kind[k] = dry * .85; this.kind[k + 1] = clamp(ss(.25, .75, worn[i] + b * .3) + ss(.35, .9, wood[i] + b * .25) * .75 + ramp[i] * .9 + (built ? 0 : ss(.12, .3, w) * .5) + ss(.5, .75, N(wx * .09 - 30, wy * .09)) * .55);
+      this.kind[k + 2] = ss(.2, .6, cliff[i] + b * .15); this.kind[k + 3] = ss(.3, .6, paved[i] + b * .1) * (built ? 1 - .95 * ss(.12, .3, N(wx * .06 + 40, wy * .06 - 7) + b * .06) : 1);
+      if (built) this.kind[k] = Math.max(this.kind[k], ss(.2, .6, paved[i])) * 1.4;           // small setts where the flagstones are gone
     }
     this.wet = wet;
   }
@@ -113,18 +124,18 @@ export class World {
     this.stain = new Float32Array(160 * 160 * 2); this.stainData = new Uint8Array(160 * 160 * 4);
     this.stainTex = new THREE.DataTexture(this.stainData, 160, 160); this.stainTex.magFilter = this.stainTex.minFilter = THREE.LinearFilter; this.stainTex.needsUpdate = true;
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .8 });
-    this.groundU = { uGA: { value: textures.groundA }, uGN: { value: textures.groundN }, uStain: { value: this.stainTex } };
+    this.groundU = { uGA: { value: textures.groundA }, uGN: { value: textures.groundN }, uStain: { value: this.stainTex }, uLook: { value: new THREE.Vector4(this.theme.sat ?? 1, this.theme.light ?? 1, this.theme.rough ?? .95, this.theme.edges ? 1 : 0) } };
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.groundU);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aKind; varying vec4 vKind; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position; vKind = aKind; vN = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-        precision highp sampler2DArray; uniform sampler2DArray uGA, uGN; uniform sampler2D uStain; varying vec4 vKind; varying vec3 vN; vec3 gN; float gR;
+        precision highp sampler2DArray; uniform sampler2DArray uGA, uGN; uniform sampler2D uStain; uniform vec4 uLook; varying vec4 vKind; varying vec3 vN; vec3 gN; float gR;
         float h2(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
         void ground(float layer, float w, float scale, inout vec4 c, inout vec3 n, inout float top){
           if (w < .004) return;
           // two sizes of the same picture, mixed by a slow noise, hide the repeats
-          vec2 p = vWorld.xz / scale, q = mat2(.8, .6, -.6, .8) * vWorld.xz / (scale * 1.73); float k = smoothstep(.35, .65, vn2(vWorld.xz * .11 + layer * 7.));
+          vec2 p = vWorld.xz / scale, q = mat2(.8, .6, -.6, .8) * vWorld.xz / (scale * 1.73); float k = smoothstep(.35, .65, vn2(vWorld.xz * .11 + layer * 7.)); if (uLook.w > .5 && layer == 4.) k = 0.;       // laid in one direction
           vec3 a = mix(texture(uGA, vec3(p, layer)).rgb, texture(uGA, vec3(q, layer)).rgb, k), b = mix(texture(uGN, vec3(p, layer)).rgb, texture(uGN, vec3(q, layer)).rgb, k);
           float h = w * (.35 + b.z); w *= smoothstep(-.28, .06, h - top + .1); top = max(top, h);
           c.rgb = mix(c.rgb, a * a, clamp(w, 0., 1.)); n.xy = mix(n.xy, b.xy * 2. - 1., clamp(w, 0., 1.));
@@ -137,10 +148,11 @@ export class World {
           c.rgb *= mix(vec3(.80, .86, .74), vec3(1.16, 1.10, 1.0), big) * mix(.88, 1.1, mid);
           ground(2., max(vKind.y, st.r), 4.5, c, n, top);
           ground(3., max(vKind.z, smoothstep(.75, .6, vN.y)), 6., c, n, top);
-          ground(4., vKind.w, 5., c, n, top);
+          ground(4., vKind.w * (1. - .75 * st.r), 5., c, n, top);
           ground(5., smoothstep(-.10, -.42, vWorld.y), 5., c, n, top);
+          c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .59, .11))), c.rgb, uLook.x) * uLook.y;
           c.rgb *= mix(1., .45, smoothstep(-.35, -1.1, vWorld.y));
-          float wetEdge = smoothstep(-.02, -.30, vWorld.y); c.rgb *= 1. - .3 * wetEdge; gR = mix(.95, .45, wetEdge);
+          float wetEdge = smoothstep(-.02, -.30, vWorld.y); c.rgb *= 1. - .3 * wetEdge; gR = mix(uLook.z, .45, wetEdge);
           { float o = st.g + (vn2(vWorld.xz * 1.3) - .5) * .55 + (vn2(vWorld.xz * 4.) - .5) * .25; float oil = smoothstep(.42, .60, o), rim = smoothstep(.22, .46, o);
             float vein = smoothstep(.09, .0, abs(vn2(vWorld.xz * .9 + 3.) - .5)) * oil;
             c.rgb = mix(c.rgb, c.rgb * vec3(.40, .34, .36) + .006, rim); c.rgb = mix(c.rgb, vec3(.020, .017, .020) + c.rgb * .10, oil); c.rgb += vein * vec3(.10, .012, .014);
@@ -160,9 +172,9 @@ export class World {
     const ht = new THREE.DataTexture(Uint16Array.from(deep, (v) => THREE.DataUtils.toHalfFloat(v)), W, W, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true;
     const g = new THREE.PlaneGeometry(this.size, this.size).rotateX(-Math.PI / 2).translate(this.size / 2, -.34, this.size / 2);
     const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { ...shared, uH: { value: ht }, uC: { value: new THREE.Color(t.water) }, uSky: { value: new THREE.Color(t.sky_horizon) } },
+      transparent: true, depthWrite: false, uniforms: { ...shared, uH: { value: ht }, uC: { value: new THREE.Color(this.theme.water || t.water) }, uSky: { value: new THREE.Color(t.sky_horizon) }, uFoam: { value: this.theme.foam } },
       vertexShader: 'varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: /* glsl */`varying vec3 vWorld; uniform sampler2D uH; uniform vec3 uC, uSky, uSunDir; uniform float uTime; ${FOW}
+      fragmentShader: /* glsl */`varying vec3 vWorld; uniform sampler2D uH; uniform vec3 uC, uSky, uSunDir; uniform float uFoam; uniform float uTime; ${FOW}
         float h2(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
         float wave(vec2 p){ return vn(p * 1.1 + uTime * vec2(.25, .12)) * .6 + vn(p * 2.7 - uTime * vec2(.2, .34)) * .3 + vn(p * 6.1 + uTime * vec2(-.4, .3)) * .12; }
@@ -170,38 +182,60 @@ export class World {
           vec2 p = vWorld.xz; float d = vWorld.y - texture2D(uH, p / uMap).r; if (d < .0) discard;
           float e = .12, a = wave(p); vec3 n = normalize(vec3((a - wave(p + vec2(e, 0.))) * 1.5, 1., (a - wave(p + vec2(0., e))) * 1.5)), v = normalize(cameraPosition - vWorld);
           float fr = .03 + .75 * pow(1. - max(dot(n, v), 0.), 4.), sp = pow(max(dot(reflect(-uSunDir, n), v), 0.), 220.);
-          vec3 c = mix(uC * 1.1 + vec3(.02, .07, .06), uC * .32, smoothstep(.05, .75, d)); c = mix(c, uSky * .8, fr) + sp * vec3(6., 5.4, 4.4);
+          vec3 c = mix(uC * 1.1 + vec3(.02, .07, .06) * min(uFoam * 1.6, 1.), uC * .32, smoothstep(.05, .75, d)); c = mix(c, uSky * .8, fr) + sp * vec3(6., 5.4, 4.4);
+          if (uFoam == 0.) { float q = vn(p * .8 + vec2(vn(p * 1.7 + uTime * .1), uTime * .06) * 1.6), film = smoothstep(.12, .0, abs(q - .5)); c += (uSky * .22 + vec3(.05, .04, .09) * sin(q * 40. + vec3(0., 2., 4.))) * film * .55 + uSky * .05; }    // oil: a film of colours
           float foam = smoothstep(.17, .02, d + (vn(p * 3. + uTime * .35) - .5) * .16) * .55 + smoothstep(.03, .0, abs(d - .16 - .05 * sin(uTime * .9 + vn(p * .7) * 6.)) ) * .22 * vn(p * 5.);
-          c = mix(c, vec3(.86, .9, .88), foam);
+          foam *= uFoam; c = mix(c, vec3(.86, .9, .88), foam);
           gl_FragColor = vec4(fow(c, vWorld), clamp(smoothstep(0., .5, d) * .62 + .28 + foam * .5 + fr, 0., .96));
         }`,
     });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 1; this.scene.add(mesh);
   }
 
-  /** Trees, rocks and grass; waits for their models. */
+  /** Trees, ruins, rocks and grass; waits for their models. */
   async plant() {
-    const oaks = await Promise.all(['oak1', 'oak2', 'oak3'].map(loadModel)), [boulder, pebbles, stump] = await Promise.all(['boulder', 'pebbles', 'stump'].map(loadModel));
-    const R = rng(this.map.seed + 77), N = 5, side = this.size / N, chunk = () => Array.from({ length: N * N * 3 }, () => []), leaves = chunk();
-    const trunks = oaks.map((m) => new Batch(m, this.scene, 600)), rocks = new Batch(boulder, this.scene, 64), small = new Batch(pebbles, this.scene, 200), stumps = new Batch(stump, this.scene, 32);
-    this.batches.push(...trunks, rocks, small, stumps);
+    const T = this.theme, names = themeModels(this.map.template.id), models = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadModel(n)])));
+    const R = rng(this.map.seed + 77), N = 5, side = this.size / N, leaves = Array.from({ length: N * N * 3 }, () => []), B = {}, S = this.size;
+    for (const n of names) this.batches.push(B[n] = new Batch(models[n], this.scene, 64));
+    const some = (list) => list[Math.floor(R.f() * list.length)];
     const put = (x, z, s, yaw) => {
-      const v = Math.floor(R.f() * 3), y = this.height(x, z);
-      trunks[v].add(1, x, y, z, yaw, s, 0, 0, 0, 0);
-      leaves[(clamp(z / side | 0, 0, N - 1) * N + clamp(x / side | 0, 0, N - 1)) * 3 + v].push([x, y, z, s, yaw, R.f()]);
+      const v = Math.floor(R.f() * T.thicket.length), y = this.height(x, z);
+      B[T.thicket[v]].add(T.leaves ? 1 : 0, x, y, z, yaw, s, 0, 0, 0, 0);
+      if (T.leaves) leaves[(clamp(z / side | 0, 0, N - 1) * N + clamp(x / side | 0, 0, N - 1)) * 3 + v].push([x, y, z, s, yaw, R.f()]);
     };
     for (const p of this.map.props) {
       const y = this.height(p.x, p.y);
-      if (p.kind === 'oak') { if (this.wet[Math.round(p.y / STEP_M) * this.W + Math.round(p.x / STEP_M)] < .3) put(p.x, p.y, p.s * .92, p.rot); } else if (p.kind === 'boulder') rocks.add(0, p.x, y, p.y, p.rot, p.s, 0, 0, 0, 0);
-      else if (p.kind === 'pebble') small.add(0, p.x, y, p.y, p.rot, p.s * 1.1, 0, 0, 0, 0); else if (R.f() < .25) stumps.add(0, p.x, y, p.y, p.rot, p.s, 0, 0, 0, 0); else small.add(0, p.x, y, p.y, p.rot, p.s * .8, 0, 0, 0, 0);
+      if (p.kind === this.map.template.tree) {
+        if (T.square) put((Math.floor(p.x / CELL) + .5) * CELL, (Math.floor(p.y / CELL) + .5) * CELL, .94 + p.s * .08, Math.floor(p.rot) * Math.PI / 2);
+        else if (this.wet[Math.round(p.y / STEP_M) * this.W + Math.round(p.x / STEP_M)] < .3) put(p.x, p.y, p.s * .92, p.rot);
+      } else if (p.kind === 'boulder') B[T.rock].add(0, p.x, y, p.y, p.rot, p.s * (T.rockSize || 1), 0, 0, 0, 0);
+      else if (p.kind === 'pebble') B[T.pebble].add(0, p.x, y, p.y, p.rot, p.s * 1.1, 0, 0, 0, 0); else B[some(T.shrub)].add(0, p.x, y, p.y, p.rot, p.s, 0, 0, 0, 0);
     }
-    for (let k = 0; k < 520; k++) {                              // woods beyond the border
-      const a = R.r(-OUT + 2, this.size + OUT - 2), b = R.r(1, 15), s = Math.floor(R.f() * 4), [x, z] = [[a, -b], [a, this.size + b], [-b, a], [this.size + b, a]][s];
-      put(x, z, R.r(.9, 1.4), R.f() * 6.28);
+    if (T.edges) this.walls(B[T.edges[0]], B[T.edges[1]]);
+    // the land beyond the border: woods, a city or rocks; lower and farther off on the camera's side
+    const out = (s, a, b) => [[a, -b], [a, S + b], [-b, a], [S + b, a]][s];
+    if (T.beyond === 'city') {
+      for (let s = 0; s < 4; s++) for (let row = 0; row < 3; row++) for (let a = -OUT + 4; a < S + OUT - 4;) {
+        const n = some(row ? T.far : ['city1', 'city4', 'city3']), w = models[n].hi[0] * 2, near = s === 1 ? 7 : 2.6, [x, z] = out(s, a + w / 2, near + row * 6.5);
+        if (s < 2 || (a > 0 && a < S)) B[n].add(1, x, (s === 1 ? -2.5 : 0) + R.r(-1, .5), z, [0, Math.PI, Math.PI / 2, -Math.PI / 2][s], R.r(.92, 1.1), 0, 0, 0, 0);
+        a += w + R.r(-.2, .5);
+      }
+    } else for (let k = 0; k < (T.leaves ? 520 : 300); k++) {
+      const s = Math.floor(R.f() * 4), big = !T.leaves && k % 4 === 0, a = R.r(-OUT + 2, S + OUT - 2), [x, z] = out(s, a, big ? R.r(s === 1 ? 11 : 6, 18) : R.r(1, 15));
+      if (T.leaves) put(x, z, R.r(.9, 1.4), R.f() * 6.28); else B[some(big ? T.far : T.more)].add(big ? 1 : 0, x, this.height(x, z) - (big && s === 1 ? 3 : 0), z, R.f() * 6.28, big ? R.r(.6, 1.05) : R.r(.9, 1.9), 0, 0, 0, 0);
     }
     for (const b of this.batches) b.flush();
-    this.leafMeshes = leaves.map((list, i) => list.length ? this.leaves(oaks[i % 3], list) : null).filter(Boolean);
+    this.leafMeshes = leaves.map((list, i) => list.length ? this.leaves(models[T.thicket[i % 3]], list) : null).filter(Boolean);
     this.grass();
+  }
+
+  /** Stone walls where the canals meet the street, balustrades where they pass under a bridge. */
+  walls(quay, bridge) {
+    const m = this.map;
+    for (let y = 0; y < m.n; y++) for (let x = 0; x < m.n; x++) {
+      if (m.cell(x, y) !== WATER) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.inside(x + dx, y + dy) && m.cell(x + dx, y + dy) !== WATER) (m.cell(x + dx, y + dy) === BRIDGE ? bridge : quay).add(0, (x + .5 + dx / 2) * CELL, 0, (y + .5 + dy / 2) * CELL, Math.atan2(-dx, -dy), 1, 0, 0, 0, 0);
+    }
   }
 
   leaves(model, list) {
@@ -238,7 +272,7 @@ export class World {
 
   grass() {
     const R = rng(this.map.seed + 5), N = 8, side = this.size / N, lists = Array.from({ length: N * N }, () => []);
-    for (let k = 0; k < 34000; k++) {
+    for (let k = 0; k < this.theme.grass; k++) {
       const x = R.r(0, this.size), z = R.r(0, this.size), i = Math.round(z / STEP_M) * this.W + Math.round(x / STEP_M), bare = Math.max(this.kind[i * 4 + 1], this.kind[i * 4 + 2], this.kind[i * 4 + 3]), h = this.h[i];
       if (h < -.12 || R.f() < bare * 1.5 || R.f() > .35 + .65 * ss(-.35, .4, this.noise(x * .2 + 70, z * .2))) continue;
       const dry = this.kind[i * 4], kind = R.f() < .05 ? 3 : R.f() < dry ? 2 : R.f() < .5 ? 0 : 1;

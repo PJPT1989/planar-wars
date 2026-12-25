@@ -1,7 +1,7 @@
 // Start-up, the title screen and the frame loop.
 import * as THREE from 'three';
 import { Data } from './data.js';
-import { loadTextures } from './models.js';
+import { loadTextures, loadGround } from './models.js';
 import { Match } from './match.js';
 import { Post } from './post.js';
 import { Audio } from './audio.js';
@@ -40,7 +40,7 @@ class App {
   async start() {
     this.progress(.05, 'Loading textures');
     await loadTextures();
-    if (Q.has('race')) await this.play({ race: Q.get('race'), foe: Q.get('foe') || 'phyrexia', count: +(Q.get('count') || 1), level: +(Q.get('level') || 0), seed: +(Q.get('seed') || 7) }); else await this.title();
+    if (Q.has('race')) await this.play({ race: Q.get('race'), foe: Q.get('foe') || 'phyrexia', count: +(Q.get('count') || 1), level: +(Q.get('level') || 0), map: +(Q.get('map') || 0), seed: +(Q.get('seed') || 7) }); else await this.title();
     if (!Q.has('hold')) this.renderer.setAnimationLoop((t) => this.tick(t));
     window.ready = true;
   }
@@ -50,6 +50,7 @@ class App {
     const L = $('loading'); L.hidden = false; L.style.opacity = 1; this.progress(.1, note); this.busy = true;
     await new Promise((r) => setTimeout(r, 30));
     this.match?.end();
+    await loadGround(Data.MAPS[cfg.map].id);
     const m = this.match = new Match(this, cfg);
     await m.view.load((d, n) => this.progress(.1 + .6 * d / n, note));
     if (!m.demo) for (const r of new Set(cfg.players.map((p) => p.race))) await shoot(this.renderer, r, Data.TEAM_COLORS[cfg.players.find((p) => p.race === r).color], m.view.scene.environment);
@@ -82,11 +83,11 @@ class App {
     draw(); T.hidden = false;
   }
 
-  async play({ race, foe, count, level, seed }) {
+  async play({ race, foe, count, level, seed, map = 0 }) {
     $('title').hidden = true;
     const mine = race === 'phyrexia' ? 0 : 1, rest = [0, 1, 2, 3].filter((c) => c !== mine), players = [{ name: 'You', race, team: 0, color: mine, ai: -1, start: 1 }];
     for (let i = 0; i < count; i++) players.push({ name: FOES[i], race: foe, team: i + 1, color: rest[i], ai: level, start: [0, 2, 3][i] });
-    await this.run({ map: 0, seed, me: 0, players }, 'Marching to Benalish Meadows');
+    await this.run({ map, seed, me: 0, players }, 'Marching to ' + Data.MAPS[map].name);
     this.audio.music([race, race + '2', race + '3']); this.canvas.focus();
   }
 

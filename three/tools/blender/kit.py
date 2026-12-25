@@ -44,6 +44,10 @@ MATS = {
     # Avishkar
     "brass": ("#e0ac57", "plain", .28, 1, 0), "dbrass": ("#8d6532", "plain", .42, 1, 0), "coppr": ("#c9713f", "plain", .34, 1, 0), "enamel": ("#1f8f97", "plain", .25, .2, 0), "denamel": ("#17565e", "plain", .3, .2, 0), "marble": ("#ece3d0", "plaster", .6, 0, 0), "tile": ("#2c9aa0", "shingle", .4, 0, TEAMSOFT), "sandst": ("#d9b98a", "ashlar", .85, 0, 0),
     "aglow": ("#59f0ff", "plain", .3, 0, GLOW), "aglass": ("#3fd6ee", "plain", .08, 0, GLASS), "tire": ("#29241f", "ribbed", .8, 0, 0), "linen": ("#f0e6d0", "cloth", .85, 0, 0), "silk": ("#c04f3a", "cloth", .7, 0, 0), "tan": ("#a9714b", "plain", .6, 0, 0), "bhair": ("#231a17", "plain", .6, 0, 0), "awood": ("#7a4a2a", "planks", .6, 0, 0),
+    # the other maps
+    "ruinst": ("#837b80", "ashlar", .9, 0, 0), "ruintr": ("#a79f9b", "plain", .85, 0, 0), "bslate": ("#4a4553", "shingle", .75, 0, 0), "cbrick": ("#6f5049", "ashlar", .9, 0, 0), "dimwin": ("#d9a65c", "plain", .5, 0, GLOW), "ivy": ("#46602f", "plain", .85, 0, 0),
+    "redrock": ("#b26a44", "rock", .9, 0, 0), "redrockl": ("#cf8d5f", "rock", .9, 0, 0), "drybush": ("#9a7a45", "plain", .9, 0, 0), "cactus": ("#6f8a4c", "ribbed", .8, 0, 0),
+    "chrome": ("#8d8c98", "ribbed", .3, .95, 0), "dchrome": ("#4a4852", "plain", .32, .95, 0), "flesh": ("#6d1d1c", "sinew", .45, 0, 0),
     # nature
     "bark": ("#6e5238", "bark", .95, 0, 0), "boulder": ("#a39d92", "rock", .9, 0, 0), "vein": ("#ffc23c", "plain", .28, 1, 0), "crystal": ("#54c8ff", "plain", .12, 0, GLASS), "crystalg": ("#9fe6ff", "plain", .2, 0, GLOW),
 }

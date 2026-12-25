@@ -158,7 +158,8 @@ def detail_layers():
     return L
 
 
-def ground_layers():
+def ground_layers(theme="meadows"):
+    """Six layers for one map: open ground, its second kind, worn earth, cliffs, paving, the bed under water."""
     fine, mid, big = noise(70, 3, .7, 101), noise(18, 4, .6, 102), noise(4, 4, .55, 103)
     L = {}
 
@@ -189,6 +190,62 @@ def ground_layers():
                         e.line([(x + ox, y + oy), (x2 + ox, y2 + oy)], fill=int(70 + 170 * t), width=int(S * 1.6))
         f = lambda q: np.asarray(q.resize((N, N), Image.BOX), float) / 255
         return f(im), f(hm)
+    ones = np.ones((N, N))
+
+    def stones(name, grid, seed, dark, light, gap=.018, jitter=.75, strength=4, wear=.07):
+        """Fitted stones or plates of uneven size."""
+        d1, d2, k = cells(0, seed, jitter, grid)
+        f = smooth(.003, gap, d2 - d1 + noise(26, 3, seed=seed + 2) * .004)
+        put(name, f * (.7 + rnd(k, 0, .16, seed + 1)) + mid * .06, mix(dark, light, f) * (rnd(k, .82, 1.13, seed + 3) + mid * .09 + big * wear)[..., None], strength)
+
+    def grit(name, seed, dark, light, stone, grid=(26, 26), amount=.55, strength=2.6):
+        """Loose earth or sand with stones lying in it."""
+        d1, d2, k = cells(0, seed, 1, grid)
+        peb = smooth(.32 / grid[0], .0, d1 - rnd(k, -.004, .012, seed + 1)) * (rnd(k, 0, 1, seed + 2) > amount)
+        put(name, mid * .3 + big * .25 + fine * .07 + peb * .35, mix(dark, light, smooth(-.8, .9, big * .6 + mid * .6)) * (1 + fine * .08)[..., None] * (1 - peb[..., None]) + peb[..., None] * rnd(k, .75, 1.1, seed + 3)[..., None] * np.array(stone), strength)
+
+    def cliff(name, seed, tone, grid=(9, 9)):
+        d1, d2, k = cells(0, seed, 1, grid)
+        put(name, smooth(0, .05, d2 - d1) * (.5 + rnd(k, 0, .4, seed + 1)) + mid * .3 + fine * .08, np.array(tone) * (rnd(k, .8, 1.14, seed + 2) + mid * .14 + big * .08)[..., None], 4)
+
+    if theme == "canals":                                 # courtyards gone wild between wet flagstones
+        c, h = blades(21, 14000, 14, (.13, .20, .09), (.34, .40, .20), (.12, .15, .09))
+        put("grass", h + mid * .1, c * (1 + big * .16 + mid * .06)[..., None], 2.2, 1.0)
+        d1, d2, k = cells(0, 211, .5, (17, 17))
+        f = smooth(.003, .014, d2 - d1)
+        put("setts", f * (.6 + rnd(k, 0, .2, 212)) + mid * .08, mix((.17, .20, .11), (.42, .40, .40), f) * (rnd(k, .78, 1.14, 213) + mid * .1)[..., None], 3.6)
+        grit("dirt", 221, (.24, .20, .18), (.40, .35, .31), (.52, .49, .48), (22, 22), .4)
+        cliff("rock", 231, (.40, .37, .40))
+        h, k, fu, fv = bricks(7, 5, 5, 241, .5, .5)
+        moss = smooth(.15, .8, mid * .7 + big * .6) * (1 - h * .75)
+        put("paving", h * (.75 + rnd(k, 0, .14, 242)) + mid * .06, mix((.15, .14, .14), (.46, .43, .43), h) * (rnd(k, .78, 1.14, 243) + mid * .1 + big * .07)[..., None] * (1 - moss[..., None] * .55) + moss[..., None] * .55 * np.array([.22, .28, .13]), 3.4)
+        grit("bed", 251, (.16, .19, .16), (.27, .30, .24), (.33, .34, .31))
+        return L
+    if theme == "canyon":                                 # wind-blown sand over red rock
+        rip = np.sin((Y * 11 + noise(3, 3, seed=301) * .55) * 2 * np.pi) * .5 + .5
+        put("sand", rip * .35 + mid * .25 + fine * .05, mix((.58, .37, .21), (.76, .53, .32), smooth(-.4, 1.2, big * .6 + mid * .3 + rip * .5)) * (1 + fine * .07)[..., None], 2.0)
+        d1, d2, k = cells(0, 311, .9, (11, 11))
+        f = smooth(.002, .012, d2 - d1 + mid * .002)
+        put("cracked", f * .8 + mid * .1, mix((.40, .24, .14), (.80, .60, .38), f) * (rnd(k, .88, 1.1, 312) + mid * .08)[..., None], 3)
+        grit("dirt", 321, (.42, .25, .15), (.60, .39, .24), (.66, .45, .31), (24, 24), .45)
+        lay = Y * 9 + noise(3, 3, seed=331) * .5              # strata
+        band = np.floor(lay).astype(int) % 9
+        put("rock", smooth(0, .25, lay % 1) * .5 + rnd(band, 0, .4, 332) + mid * .22 + fine * .06, np.array([.62, .37, .24]) * (rnd(band, .74, 1.24, 333) + mid * .14)[..., None], 4)
+        stones("paving", (6, 6), 341, (.42, .28, .17), (.80, .63, .43))
+        grit("bed", 351, (.50, .38, .25), (.66, .53, .36), (.60, .48, .36))
+        return L
+    if theme == "mirrex":                                 # plates of dead metal, raw meat in the seams
+        d1, d2, k = cells(0, 411, .85, (8, 8))
+        seam = smooth(.024, .004, d2 - d1 + noise(20, 3, seed=413) * .006)
+        lines = np.sin((X * np.where(rnd(k, 0, 1, 414) > .5, 40, 0) + Y * np.where(rnd(k, 0, 1, 414) > .5, 0, 40)) * 2 * np.pi) * .5 + .5
+        put("plates", (1 - seam) * (.6 + rnd(k, 0, .2, 412)) + lines * .05 + mid * .08, mix((.34, .33, .36), (.25, .09, .08), seam) * (rnd(k, .74, 1.2, 415) + mid * .12 + lines * .06)[..., None], 3.4)
+        grit("rust", 421, (.27, .19, .17), (.44, .31, .25), (.50, .47, .48), (20, 20), .5)
+        ridge = np.abs(noise(9, 4, seed=431))
+        put("flesh", ridge * .8 + mid * .15, mix((.17, .05, .05), (.42, .15, .13), smooth(0, .4, ridge)) * (1 + mid * .12)[..., None], 4)
+        cliff("chrome", 441, (.46, .45, .50), (7, 7))
+        stones("paving", (5, 5), 451, (.13, .11, .12), (.62, .58, .54))
+        put("bed", mid * .3 + big * .4, mix((.05, .04, .05), (.11, .08, .08), smooth(-.8, .8, big)), 1.6)
+        return L
     c, h = blades(1, 15000, 17, (.17, .27, .06), (.45, .56, .18), (.13, .19, .06))
     put("grass", h + mid * .1, c * (1 + big * .14 + mid * .06)[..., None], 2.2, 1.0)
     c, h = blades(2, 12000, 15, (.36, .33, .13), (.72, .64, .32), (.30, .25, .12))
@@ -272,5 +329,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     stack(detail_layers(), "detail")
     stack(ground_layers(), "ground")
+    for t in ("canals", "canyon", "mirrex"):
+        stack(ground_layers(t), "ground_" + t)
     leaves()
     grass()

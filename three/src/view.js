@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Data, CELL, hasUnit, hasBuilding } from './data.js';
 import { UNIT, BUILDING, RESOURCE, A_WALK, A_ATTACK, A_WORK, GATHER, BUILD } from './sim.js';
 import { shared, loadModel, Batch } from './models.js';
-import { World } from './world.js';
+import { World, themeModels } from './world.js';
 import { Fx } from './fx.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, rand = (a, b) => a + Math.random() * (b - a), pick = (...a) => a[Math.floor(Math.random() * a.length)];
@@ -32,7 +32,7 @@ export class View {
   }
 
   static models(races) {
-    const out = ['gold', 'aether', 'rubble', 'scaffold', 'oak1', 'oak2', 'oak3', 'boulder', 'pebbles', 'stump'];
+    const out = ['gold', 'aether', 'rubble', 'scaffold'];
     for (const r of races) { for (const u of Data.UNIT_ORDER) if (hasUnit(r, u)) out.push(`${r}_${u}`); for (const b of Data.BUILD_ORDER) if (hasBuilding(r, b)) out.push(`${r}_${b}`); }
     return out;
   }
@@ -42,7 +42,7 @@ export class View {
     const names = View.models([...new Set(this.sim.players.map((p) => p.race))]);
     let done = 0;
     await Promise.all(names.map(async (n) => { const m = await loadModel(n); this.batches[n] ||= new Batch(m, this.scene, /_(infantry|worker|spear|archer)$/.test(n) ? 64 : 12); report?.(++done, names.length); }));
-    await this.world.plant();
+    await Promise.all(themeModels(this.sim.map.template.id).map(loadModel)); await this.world.plant();
     this.updateFow(); this.fow.set(this.fowTo);
   }
 

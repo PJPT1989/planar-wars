@@ -167,8 +167,16 @@ async function stack(url) {
 }
 export async function loadTextures(base = 'assets/textures/') {
   const flat = async (n) => { const t = new THREE.Texture(await picture(base + n)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  [textures.detA, textures.detN, textures.groundA, textures.groundN, textures.leaf, textures.grass] = await Promise.all([stack(base + 'detail_a.webp'), stack(base + 'detail_n.webp'), stack(base + 'ground_a.webp'), stack(base + 'ground_n.webp'), flat('leaf.webp'), flat('grass.webp')]);
+  [textures.detA, textures.detN, textures.leaf, textures.grass] = await Promise.all([stack(base + 'detail_a.webp'), stack(base + 'detail_n.webp'), flat('leaf.webp'), flat('grass.webp')]);
   shared.uDetA.value = textures.detA; shared.uDetN.value = textures.detN;
+}
+
+/** The ground pictures of one map; the last map's are let go. */
+export async function loadGround(id, base = 'assets/textures/') {
+  if (textures.ground === id) return;
+  const n = id === 'meadows' ? 'ground' : 'ground_' + id, [a, b] = await Promise.all([stack(`${base}${n}_a.webp`), stack(`${base}${n}_n.webp`)]);
+  textures.groundA?.dispose(); textures.groundN?.dispose();
+  textures.groundA = a; textures.groundN = b; textures.ground = id;
 }
 
 const cache = {};
