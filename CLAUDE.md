@@ -7,7 +7,7 @@ screenshots. `README.md` is the player-facing guide and must stay accurate when 
 `docs/HISTORY.md` has every request Petr made and what was built. Sister projects:
 `PJPT1989/aether-drift`, `PJPT1989/defense-of-the-planes` and `PJPT1989/ashen-depths` (same
 tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection-shop`,
-`hry-planar-wars.html`, imported with its `tools/game_import.py`).
+`hry-planar-wars.html`): since 2026-12-25 it is the three.js version in `three/`; the Godot build is retired there.
 
 ## Running and testing (cloud or Linux)
 - `tools/setup_godot.sh` installs Godot 4.3 as `~/.local/bin/godot` and imports the project (the
@@ -76,6 +76,26 @@ tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection
   role, event)` plays one on the "Voice" bus (`Game.voices_on`); `Match._say_selected` calls it.
 - Ground vertex colours are sRGB (the ground shader squares them).
 - Quality (`Game.quality`, L key, `user://settings.cfg`): as in the sister games.
+
+## The three.js version (`three/`), live in the shop
+- To publish: `npm run build`, then copy `three/dist` over the shop's `games/planar-wars-3d/`.
+- `npm install`, `npm run build` (makes `dist/`), then `node tools/playtest.mjs [dir]` plays it in
+  headless Chromium with mouse and keyboard and finishes a match (about 20 s, ends `PLAYTEST ok`);
+  `node tools/simtest.mjs map players level seed` runs the rules alone. `node tools/shots.mjs
+  "race=dominaria&seed=7&q=2" 'play(3); draw(); await shot("x")'` takes pictures (`?hold` stops the
+  draw loop: a HIGH frame takes seconds in software, so step with `play` and draw once).
+- `src/sim.js`, `ai.js` and `map.js` are ports of the GDScript files; `src/data.json` comes from
+  `tools/dump_data.gd`. Change rules in both until the Godot game is retired.
+- `node tools/nettest.mjs [dir] [minutes] [map] [guests]` plays an online match in 2-4 pages and compares
+  their copies (ends `NETTEST ok`). Do not rebuild `dist/` while a browser test runs.
+- `menu.js` holds the screens, `net.js` the rooms (WebRTC, `pw3-CODE`), `snapshot.js` what guests receive:
+  anything the view or HUD reads from the Sim on a guest must be added there. A guest never steps its Sim.
+- Maps' looks are `THEMES` in `world.js`; per-race missiles, blows and sounds are the tables at the top of `view.js`.
+- `view.js` turns the Sim into instances (`models.js` `Batch`: one draw call per model, bones baked
+  by `anim.js`), `world.js` is ground, water, plants and the oil/wear "stain", `fx.js` particles and
+  missiles, `match.js` controls, `hud.js` interface, `portraits.js` photographs the models.
+- Models: `python3 tools/blender/<file>.py` (needs `bpy`), textures `tools/gen_textures.py`, sounds
+  `tools/gen_audio.py` (needs the original recordings, which must never be committed).
 
 ## Code conventions
 - GDScript with tabs, static types where the surrounding code has them, `##` doc comment at the top

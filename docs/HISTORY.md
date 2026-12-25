@@ -85,3 +85,34 @@ to commands".
   grind, beep or whirr instead.
 - Voices on/off button on the title screen and in the menu, saved with the settings.
 
+## Round 5: new look and sound in three.js (trial)
+**Request (Petr):** "lets also update the visuals/audio for planar wars game in eshop. Again, use
+three.js/blender for visuals and pick appropriate sound bites from audio folder on my pc".
+
+**Built (a trial beside the Godot game, which is unchanged):**
+- `three/`: the rules and computer players ported to JavaScript, drawn with three.js. One map
+  (Benalish Meadows), two races (Dominaria and Phyrexia), one to three computer opponents.
+- 16 troops with skeletal animation, 17 buildings, trees, rocks and deposits modelled by Blender
+  scripts. Phyrexia's buildings soak the ground around them in oil.
+- About 70 battle, building and ambience sounds cut and mixed from the recordings in Petr's audio
+  folder (Sonniss GameAudioGDC). The originals were only read, and are not in this repository.
+  The music and the spoken voices stay; Phyrexia's beasts answer with recorded growls.
+- Troops stand a little further apart than in the Godot game, so that the new models do not overlap.
+- Published for Petr on an unlinked shop page (`hry-planar-wars-3d.html`).
+
+## Round 6: the whole game in three.js
+**Request (Petr):** chose "Move the whole game" when asked what happens next with the new look.
+
+**Built:**
+- Ravnica and Avishkar: 16 troops and 17 buildings with their own animations, missiles and sounds.
+- The Ravnican Canals (quays, bridges, lamps), Ghirapur Canyon (red rock, pipes) and the Mirrex
+  Expanse (metal ground, oil pools), each with its own ground, plants, light and ambience.
+- Menus: skirmish with four seats, teams and map pictures; codex with portraits; help.
+- Online rooms for up to four, with computer players in free seats. The host's match goes on when
+  its tab is in the background, the computer takes over from a guest who leaves, and beaten players
+  can watch the rest.
+- Computer players used to stop when the deposits near their base ran out, or when an enemy had only
+  workers left. Fixed in `three/src/ai.js` only; the Godot game still does this.
+
+Petr then chose "Replace it now": the shop's Planar Wars page starts this version since 2026-12-25.
+The Godot build stays in the shop's `games/planar-wars/`, unused.

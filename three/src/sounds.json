@@ -1,0 +1,294 @@
+{
+ "pad": 0.12,
+ "sword1": {
+  "len": 0.45
+ },
+ "sword2": {
+  "len": 0.45
+ },
+ "sword3": {
+  "len": 0.45
+ },
+ "spear1": {
+  "len": 0.25
+ },
+ "spear2": {
+  "len": 0.25
+ },
+ "spear3": {
+  "len": 0.25
+ },
+ "heavy1": {
+  "len": 1.056
+ },
+ "heavy2": {
+  "len": 1.056
+ },
+ "heavy3": {
+  "len": 1.056
+ },
+ "claw1": {
+  "len": 0.3
+ },
+ "claw2": {
+  "len": 0.35
+ },
+ "bow1": {
+  "len": 0.308
+ },
+ "bow2": {
+  "len": 0.268
+ },
+ "arrowhit": {
+  "len": 0.35
+ },
+ "spit": {
+  "len": 0.505
+ },
+ "splat": {
+  "len": 0.684
+ },
+ "cast": {
+  "len": 0.739
+ },
+ "magichit": {
+  "len": 0.689
+ },
+ "heal": {
+  "len": 1.231
+ },
+ "fling": {
+  "len": 1.333
+ },
+ "boom": {
+  "len": 1.5
+ },
+ "holyblade": {
+  "len": 1.05
+ },
+ "roar": {
+  "len": 1.262
+ },
+ "die_m1": {
+  "len": 0.667
+ },
+ "die_m2": {
+  "len": 0.684
+ },
+ "die_f": {
+  "len": 0.42
+ },
+ "die_p1": {
+  "len": 1.0
+ },
+ "die_p2": {
+  "len": 1.062
+ },
+ "die_beast": {
+  "len": 1.636
+ },
+ "body": {
+  "len": 0.45
+ },
+ "collapse": {
+  "len": 3.523
+ },
+ "crumble": {
+  "len": 1.714
+ },
+ "pick1": {
+  "len": 0.3
+ },
+ "pick2": {
+  "len": 0.3
+ },
+ "pick3": {
+  "len": 0.3
+ },
+ "crystal1": {
+  "len": 0.409
+ },
+ "crystal2": {
+  "len": 0.36
+ },
+ "hammer1": {
+  "len": 0.2
+ },
+ "hammer2": {
+  "len": 0.2
+ },
+ "hammer3": {
+  "len": 0.2
+ },
+ "graft1": {
+  "len": 0.4
+ },
+ "graft2": {
+  "len": 0.395
+ },
+ "coins": {
+  "len": 0.6
+ },
+ "click": {
+  "len": 0.1
+ },
+ "tick": {
+  "len": 0.12
+ },
+ "order": {
+  "len": 0.14
+ },
+ "error": {
+  "len": 0.4
+ },
+ "place": {
+  "len": 0.52
+ },
+ "built": {
+  "len": 1.4
+ },
+ "trained": {
+  "len": 0.5
+ },
+ "research": {
+  "len": 2.9
+ },
+ "age": {
+  "len": 6.4
+ },
+ "alarm_dominaria": {
+  "len": 1.93
+ },
+ "alarm_phyrexia": {
+  "len": 2.671
+ },
+ "win": {
+  "len": 9.6
+ },
+ "lose": {
+  "len": 7.275
+ },
+ "bell": {
+  "len": 5.1
+ },
+ "beast_cavalry_select": {
+  "len": 0.773
+ },
+ "beast_cavalry_select2": {
+  "len": 0.734
+ },
+ "beast_cavalry_move": {
+  "len": 0.734
+ },
+ "beast_cavalry_attack": {
+  "len": 0.815
+ },
+ "beast_cavalry_ready": {
+  "len": 1.9
+ },
+ "beast_siege_select": {
+  "len": 1.733
+ },
+ "beast_siege_select2": {
+  "len": 1.6
+ },
+ "beast_siege_move": {
+  "len": 1.75
+ },
+ "beast_siege_attack": {
+  "len": 2.0
+ },
+ "beast_siege_ready": {
+  "len": 3.2
+ },
+ "beast_flyer_select": {
+  "len": 0.734
+ },
+ "beast_flyer_select2": {
+  "len": 0.734
+ },
+ "beast_flyer_move": {
+  "len": 0.734
+ },
+ "beast_flyer_attack": {
+  "len": 0.734
+ },
+ "beast_flyer_ready": {
+  "len": 1.545
+ },
+ "amb_meadow": {
+  "loop": 24.0
+ },
+ "amb_phyrexia": {
+  "loop": 19.0
+ },
+ "fire": {
+  "loop": 10.1
+ },
+ "xbow1": {
+  "len": 0.27
+ },
+ "xbow2": {
+  "len": 0.237
+ },
+ "zaphit": {
+  "len": 0.48
+ },
+ "sparkgun": {
+  "len": 1.364
+ },
+ "sparkboom": {
+  "len": 2.222
+ },
+ "stone1": {
+  "len": 1.133
+ },
+ "stone2": {
+  "len": 1.133
+ },
+ "rifle1": {
+  "len": 0.3
+ },
+ "rifle2": {
+  "len": 0.3
+ },
+ "cannon": {
+  "len": 1.111
+ },
+ "shell": {
+  "len": 1.6
+ },
+ "brass1": {
+  "len": 0.88
+ },
+ "brass2": {
+  "len": 0.88
+ },
+ "rev": {
+  "len": 1.3
+ },
+ "die_a1": {
+  "len": 1.062
+ },
+ "die_a2": {
+  "len": 1.0
+ },
+ "wrench1": {
+  "len": 0.383
+ },
+ "wrench2": {
+  "len": 0.328
+ },
+ "alarm_ravnica": {
+  "len": 1.94
+ },
+ "alarm_avishkar": {
+  "len": 1.7
+ },
+ "amb_canals": {
+  "loop": 23.0
+ },
+ "amb_canyon": {
+  "loop": 9.77417
+ }
+}
