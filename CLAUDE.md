@@ -85,6 +85,11 @@ tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection
   draw loop: a HIGH frame takes seconds in software, so step with `play` and draw once).
 - `src/sim.js`, `ai.js` and `map.js` are ports of the GDScript files; `src/data.json` comes from
   `tools/dump_data.gd`. Change rules in both until the Godot game is retired.
+- `node tools/nettest.mjs [dir] [minutes] [map] [guests]` plays an online match in 2-4 pages and compares
+  their copies (ends `NETTEST ok`). Do not rebuild `dist/` while a browser test runs.
+- `menu.js` holds the screens, `net.js` the rooms (WebRTC, `pw3-CODE`), `snapshot.js` what guests receive:
+  anything the view or HUD reads from the Sim on a guest must be added there. A guest never steps its Sim.
+- Maps' looks are `THEMES` in `world.js`; per-race missiles, blows and sounds are the tables at the top of `view.js`.
 - `view.js` turns the Sim into instances (`models.js` `Batch`: one draw call per model, bones baked
   by `anim.js`), `world.js` is ground, water, plants and the oil/wear "stain", `fx.js` particles and
   missiles, `match.js` controls, `hud.js` interface, `portraits.js` photographs the models.

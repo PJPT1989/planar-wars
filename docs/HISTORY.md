@@ -100,4 +100,16 @@ three.js/blender for visuals and pick appropriate sound bites from audio folder 
 - Troops stand a little further apart than in the Godot game, so that the new models do not overlap.
 - Published for Petr on an unlinked shop page (`hry-planar-wars-3d.html`).
 
-**Not in the trial yet:** Ravnica and Avishkar, the other three maps, multiplayer, teams, the codex.
+## Round 6: the whole game in three.js
+**Request (Petr):** chose "Move the whole game" when asked what happens next with the new look.
+
+**Built (still beside the Godot game, which stays live until Petr approves the swap):**
+- Ravnica and Avishkar: 16 troops and 17 buildings with their own animations, missiles and sounds.
+- The Ravnican Canals (quays, bridges, lamps), Ghirapur Canyon (red rock, pipes) and the Mirrex
+  Expanse (metal ground, oil pools), each with its own ground, plants, light and ambience.
+- Menus: skirmish with four seats, teams and map pictures; codex with portraits; help.
+- Online rooms for up to four, with computer players in free seats. The host's match goes on when
+  its tab is in the background, the computer takes over from a guest who leaves, and beaten players
+  can watch the rest.
+- Computer players used to stop when the deposits near their base ran out, or when an enemy had only
+  workers left. Fixed in `three/src/ai.js` only; the Godot game still does this.
