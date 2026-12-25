@@ -54,8 +54,8 @@ if (!await pages[0].evaluate(() => app.match.sim.over)) {
   // the host gives up: its people are gone, the match goes on, then ends and everyone is back in the room
   await pages[0].evaluate(() => { app.match.sim.command(app.match.me, { t: 'resign' }); for (let k = 0; k < 12; k++) app.match.advance(.1); });
   await pages[0].evaluate(() => { for (let k = 0; k < 40; k++) app.match.frame(.1); app.draw(.02); }); await pages[0].screenshot({ path: `${out}beaten.jpg`, type: 'jpeg', quality: 88 });
-  if (guests > 1) { check('beaten, but the others go on', await pages[0].isVisible('text=Watch the rest')); await pages[0].click('text=Watch the rest'); await pages[0].evaluate(() => { const s = app.match.sim; s.players.forEach((p, i) => { if (i && p.ai >= 0) s.defeat(i); }); for (let k = 0; k < 12; k++) app.match.advance(.1); for (let k = 0; k < 40; k++) app.match.frame(.1); }); }
-  await pages[1].evaluate(async () => { for (let k = 0; k < 40; k++) { app.match.frame(.1); await new Promise((r) => setTimeout(r, 20)); } app.draw(.02); }); await pages[1].screenshot({ path: `${out}won.jpg`, type: 'jpeg', quality: 88 });
+  if (guests > 1) { check('beaten, but the others go on', await pages[0].isVisible('text=Watch the rest')); await pages[0].click('text=Watch the rest'); await pages[0].evaluate((last) => { const s = app.match.sim; s.players.forEach((p, i) => { if (i !== last) s.defeat(i); }); for (let k = 0; k < 12; k++) app.match.advance(.1); for (let k = 0; k < 40; k++) app.match.frame(.1); }, told[1].me); }
+  for (const p of pages.slice(1)) await p.evaluate(async () => { for (let k = 0; k < 40; k++) { app.match.frame(.1); await new Promise((r) => setTimeout(r, 20)); } app.draw(.02); }); await pages[1].screenshot({ path: `${out}won.jpg`, type: 'jpeg', quality: 88 });
   check('the last guest wins', await pages[1].isVisible('text=Victory'));
   await Promise.all(pages.map((p) => p.click('text=Back to the room'))); await Promise.all(pages.map((p) => p.waitForFunction('app.match.demo && !app.busy', null, { timeout: 90000 })));
   check('back in the room', (await Promise.all(pages.map((p) => p.isVisible('text=Room TEST1')))).every(Boolean));

@@ -49,13 +49,15 @@ export class AI {
     for (const w of workers) if (w.order === GATHER || w.order === RETURN) { if (w.carryType === 'gold') g++; else a++; }
     for (const w of workers) {
       if (w.order !== IDLE) continue;
-      const type = g <= a * 1.5 ? 'gold' : 'aether', r = this.resource(type, w) || this.resource(type === 'gold' ? 'aether' : 'gold', w);
+      const rich = (k, o) => p[k] > 800 && p[o] < 200, type = rich('gold', 'aether') ? 'aether' : rich('aether', 'gold') || g <= a * 1.5 ? 'gold' : 'aether', other = type === 'gold' ? 'aether' : 'gold';
+      const r = this.resource(type, w) || this.resource(other, w) || this.resource(type, w, 999, true) || this.resource(other, w, 999, true);      // a long walk beats standing about
       if (r) { this.cmd({ t: 'target', ids: [w.id], id: r.id }); if (r.role === 'gold') g++; else a++; }
     }
     // a depot next to deposits far from any drop-off
     const ng = !!this.resource('gold', this.home, 999), na = !!this.resource('aether', this.home, 999);
-    if (this.sim.count(this.me, 'depot') < 4 && (!ng || !na || this.rng.f() < 0.1) && this.mine('depot').every((d) => d.complete)) {
-      const r = this.resource(ng === na ? '' : ng ? 'aether' : 'gold', this.home, 90, true);
+    const used = this.mine('depot').filter((d) => this.sim.list.some((e) => e.alive && e.isResource && d.edge(e.x, e.y) < 12)).length;
+    if (used < 4 && (!ng || !na || this.rng.f() < 0.1) && this.mine('depot').every((d) => d.complete)) {
+      const r = this.resource(ng === na ? '' : ng ? 'aether' : 'gold', this.home, 999, true);
       if (r) this.buildNear('depot', r, 3, 6);
     }
   }
@@ -181,6 +183,7 @@ export class AI {
     }
     let tgt = null, bd = Infinity;
     for (const e of sim.list) if (e.alive && e.isBuilding && sim.enemies(this.me, e.owner)) { const d = dist(e, this.home) + (e.role === 'tower' ? 20 : 0); if (d < bd) { bd = d; tgt = e; } }
+    if (!tgt) tgt = sim.list.find((e) => e.alive && e.role === 'worker' && sim.enemies(this.me, e.owner));      // the last ones hide somewhere
     if (!tgt) { this.attacking = false; return; }
     const ids = army.filter((u) => u.order === IDLE || u.order === MOVE || (u.order === AMOVE && Math.hypot(u.gx - tgt.x, u.gy - tgt.y) > 6)).map((u) => u.id);
     if (ids.length) this.cmd({ t: 'amove', ids, x: tgt.x, y: tgt.y });
