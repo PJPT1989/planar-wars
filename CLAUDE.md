@@ -77,6 +77,20 @@ tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection
 - Ground vertex colours are sRGB (the ground shader squares them).
 - Quality (`Game.quality`, L key, `user://settings.cfg`): as in the sister games.
 
+## The three.js trial (`three/`)
+- `npm install`, `npm run build` (makes `dist/`), then `node tools/playtest.mjs [dir]` plays it in
+  headless Chromium with mouse and keyboard and finishes a match (about 20 s, ends `PLAYTEST ok`);
+  `node tools/simtest.mjs map players level seed` runs the rules alone. `node tools/shots.mjs
+  "race=dominaria&seed=7&q=2" 'play(3); draw(); await shot("x")'` takes pictures (`?hold` stops the
+  draw loop: a HIGH frame takes seconds in software, so step with `play` and draw once).
+- `src/sim.js`, `ai.js` and `map.js` are ports of the GDScript files; `src/data.json` comes from
+  `tools/dump_data.gd`. Change rules in both until the Godot game is retired.
+- `view.js` turns the Sim into instances (`models.js` `Batch`: one draw call per model, bones baked
+  by `anim.js`), `world.js` is ground, water, plants and the oil/wear "stain", `fx.js` particles and
+  missiles, `match.js` controls, `hud.js` interface, `portraits.js` photographs the models.
+- Models: `python3 tools/blender/<file>.py` (needs `bpy`), textures `tools/gen_textures.py`, sounds
+  `tools/gen_audio.py` (needs the original recordings, which must never be committed).
+
 ## Code conventions
 - GDScript with tabs, static types where the surrounding code has them, `##` doc comment at the top
   of each script. Data in `const` dictionaries near the top of the script that owns it. Nodes are

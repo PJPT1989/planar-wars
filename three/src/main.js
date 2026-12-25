@@ -84,8 +84,8 @@ class App {
 
   async play({ race, foe, count, level, seed }) {
     $('title').hidden = true;
-    const start = [0, 1, 2, 3], me = 1, players = [{ name: 'You', race, team: 0, color: 1, ai: -1, start: start[me] }];
-    for (let i = 0; i < count; i++) players.push({ name: FOES[i], race: foe, team: i + 1, color: [0, 2, 3][i], ai: level, start: [0, 2, 3][i] });
+    const mine = race === 'phyrexia' ? 0 : 1, rest = [0, 1, 2, 3].filter((c) => c !== mine), players = [{ name: 'You', race, team: 0, color: mine, ai: -1, start: 1 }];
+    for (let i = 0; i < count; i++) players.push({ name: FOES[i], race: foe, team: i + 1, color: rest[i], ai: level, start: [0, 2, 3][i] });
     await this.run({ map: 0, seed, me: 0, players }, 'Marching to Benalish Meadows');
     this.audio.music([race, race + '2', race + '3']); this.canvas.focus();
   }

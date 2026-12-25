@@ -85,3 +85,19 @@ to commands".
   grind, beep or whirr instead.
 - Voices on/off button on the title screen and in the menu, saved with the settings.
 
+## Round 5: new look and sound in three.js (trial)
+**Request (Petr):** "lets also update the visuals/audio for planar wars game in eshop. Again, use
+three.js/blender for visuals and pick appropriate sound bites from audio folder on my pc".
+
+**Built (a trial beside the Godot game, which is unchanged):**
+- `three/`: the rules and computer players ported to JavaScript, drawn with three.js. One map
+  (Benalish Meadows), two races (Dominaria and Phyrexia), one to three computer opponents.
+- 16 troops with skeletal animation, 17 buildings, trees, rocks and deposits modelled by Blender
+  scripts. Phyrexia's buildings soak the ground around them in oil.
+- About 70 battle, building and ambience sounds cut and mixed from the recordings in Petr's audio
+  folder (Sonniss GameAudioGDC). The originals were only read, and are not in this repository.
+  The music and the spoken voices stay; Phyrexia's beasts answer with recorded growls.
+- Troops stand a little further apart than in the Godot game, so that the new models do not overlap.
+- Published for Petr on an unlinked shop page (`hry-planar-wars-3d.html`).
+
+**Not in the trial yet:** Ravnica and Avishkar, the other three maps, multiplayer, teams, the codex.

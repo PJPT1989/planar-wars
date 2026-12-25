@@ -19,7 +19,7 @@ export class View {
   constructor(renderer, sim, me, audio) {
     this.sim = sim; this.me = me; this.audio = audio; this.renderer = renderer;
     this.world = new World(renderer, sim.map); this.scene = this.world.scene; this.fx = new Fx(this.scene);
-    this.cam = new THREE.PerspectiveCamera(34, 1, 1, 420); this.at = { x: sim.map.size / 2, z: sim.map.size / 2 }; this.zoom = this.zoomTo = 38;
+    this.cam = new THREE.PerspectiveCamera(34, 1, 1, 420); this.at = { x: sim.map.size / 2, z: sim.map.size / 2 }; this.zoom = this.zoomTo = 43;
     this.batches = {}; this.st = new Map(); this.fallen = []; this.ruins = []; this.selected = new Set(); this.hover = 0; this.orders = []; this.time = 0;
     this.fowOn = me >= 0; shared.uFowOn.value = this.fowOn ? 1 : 0;
     const n = sim.n;

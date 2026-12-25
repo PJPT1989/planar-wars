@@ -124,6 +124,11 @@ metallic rasp, the Angel of the Host echoes, golems and colossi rumble; hounds, 
 Engine, servos and thopters growl, shriek, grind, beep and whirr. The Voices button on the title
 screen and in the menu turns them off.
 
+## The three.js trial
+`three/` holds a trial of the game with new graphics and recorded sounds: one map, two races, one to
+three computer opponents. Build it with `npm install && npm run build` in `three/` and serve
+`three/dist` from any web server.
+
 ## Files
 | Path | What |
 | --- | --- |

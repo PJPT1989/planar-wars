@@ -17,18 +17,20 @@ export class Audio {
     if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; }
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), gain = (g, to) => { const n = c.createGain(); n.gain.value = g; n.connect(to); return n; };
     const limit = c.createDynamicsCompressor(); limit.threshold.value = -13; limit.ratio.value = 5; limit.attack.value = .004; limit.release.value = .2; limit.connect(c.destination);
-    this.out = gain(this.set.sound ? .9 : 0, limit); this.world = gain(1, this.out); this.ui = gain(.8, this.out); this.voice = gain(this.set.voices ? .95 : 0, this.out);
+    this.out = gain(this.set.sound ? .9 : 0, limit); this.world = gain(.58, this.out); this.ui = gain(.8, this.out); this.voice = gain(this.set.voices ? .95 : 0, this.out);
     this.musicEl = new window.Audio(); this.musicEl.addEventListener('ended', () => this.next()); this.musicGain = gain(0, limit); c.createMediaElementSource(this.musicEl).connect(this.musicGain);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { c.suspend(); this.musicEl.pause(); } else { c.resume(); if (this.set.music && this.queue.length) this.musicEl.play().catch(() => {}); } });
     ['click', 'order', 'tick', 'error', 'place', 'coins', 'built', 'trained'].forEach((n) => this.load(n));
     this.apply();
     if (this.queue.length) this.next(0);
+    // the rest in the background, so that the first battle is not silent
+    (async () => { for (const n of Object.keys(SOUNDS)) if (SOUNDS[n]?.len) await this.load(n); })();
   }
 
   apply() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.out.gain.setTargetAtTime(this.set.sound ? .9 : 0, t, .05); this.voice.gain.setTargetAtTime(this.set.voices ? .95 : 0, t, .05); this.musicGain.gain.setTargetAtTime(this.set.music && this.set.sound ? .34 : 0, t, .3);
+    this.out.gain.setTargetAtTime(this.set.sound ? .9 : 0, t, .05); this.voice.gain.setTargetAtTime(this.set.voices ? .95 : 0, t, .05); this.musicGain.gain.setTargetAtTime(this.set.music && this.set.sound ? .42 : 0, t, .3);
     if (!this.set.music) this.musicEl.pause(); else if (this.queue.length && this.musicEl.src) this.musicEl.play().catch(() => {});
   }
 

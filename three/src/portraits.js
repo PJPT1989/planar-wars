@@ -9,8 +9,8 @@ export const portrait = (race, role) => got[race + '_' + role] || '';
 export async function shoot(renderer, race, color, environment) {
   if (got[race]) return;
   got[race] = 1;
-  const N = 144, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 100), out = document.createElement('canvas'), x = out.getContext('2d');
-  out.width = out.height = N;
+  const N = 384, M = 192, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 100), out = document.createElement('canvas'), x = out.getContext('2d');
+  out.width = out.height = M; x.imageSmoothingQuality = 'high';
   scene.environment = environment; scene.environmentIntensity = .8;
   const sun = new THREE.DirectionalLight(0xfff0d8, 3.6), rim = new THREE.DirectionalLight(0x9fc0ff, 1.6); sun.position.set(3, 5, 6); rim.position.set(-5, 4, -4); scene.add(sun, rim);
   const keep = { on: shared.uFowOn.value, map: shared.uMap.value, team: shared.uTeams.value[0].clone(), tone: renderer.toneMapping, ratio: renderer.getPixelRatio(), size: renderer.getSize(new THREE.Vector2()) };
@@ -22,7 +22,7 @@ export async function shoot(renderer, race, color, environment) {
     b.add(0, 0, 0, 0, unit ? (beast ? .75 : .42) : .5, 1, c[0], 0, 0, 0); b.flush();
     if (unit) { const y = beast ? (big ? 1.35 : 1.5) : 1.55, d = beast ? (big ? 9.5 : 7) : 3.7; cam.position.set(0, y + d * .16, d); cam.lookAt(0, y, 0); } else { const h = m.height, r = Math.max(h, m.hi[0] * 2.1), d = r * 2.75; cam.position.set(0, h * .5 + d * .42, d * .9); cam.lookAt(0, h * .44, 0); }
     renderer.setRenderTarget(null); renderer.render(scene, cam);
-    x.clearRect(0, 0, N, N); x.drawImage(renderer.domElement, 0, 0, N, N, 0, 0, N, N); got[race + '_' + role] = out.toDataURL('image/webp', .9);
+    x.clearRect(0, 0, M, M); x.drawImage(renderer.domElement, 0, 0, N, N, 0, 0, M, M); got[race + '_' + role] = out.toDataURL('image/webp', .9);
     b.dispose();
   });
   shared.uFowOn.value = keep.on; shared.uMap.value = keep.map; shared.uTeams.value[0].copy(keep.team); renderer.toneMapping = keep.tone; renderer.setPixelRatio(keep.ratio); renderer.setSize(keep.size.x, keep.size.y, false);
