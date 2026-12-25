@@ -12,6 +12,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const level = (f) => (f > .6 ? '' : f > .3 ? 'mid' : 'low');
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
+/** A map from above, one point per cell, in the colours of its plane. */
+export function mapPicture(map) {
+  const n = map.n, t = map.template, c = document.createElement('canvas'), x = c.getContext('2d'), im = x.createImageData(n, n), hex = (h, k = 1) => [1, 3, 5].map((i) => Math.min(255, parseInt(h.slice(i, i + 2), 16) * k));
+  c.width = c.height = n;
+  const C = { [WATER]: hex(t.water, 1.25), [CLIFF]: hex(t.rock, .8), [THICKET]: hex(t.ground, .52), [PAVING]: hex(t.rock, 1.1), [BRIDGE]: hex(t.rock, 1.1), [RAMP]: hex(t.dirt) }, base = hex(t.ground, .95);
+  for (let i = 0; i < n * n; i++) { const q = C[map.cells[i]] || base, k = .94 + .12 * ((i * 7919) % 13) / 13; im.data.set([q[0] * k, q[1] * k, q[2] * k, 255], i * 4); }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+
 export class Hud {
   constructor(m) {
     this.m = m; this.sim = m.sim; this.submenu = ''; this.pings = []; this.t = 0; this.entries = [];
@@ -33,6 +43,8 @@ export class Hud {
     this.terrain(); this.refresh();
   }
 
+  face(player, role) { const p = this.sim.players[player]; return portrait(p.race, role, Data.TEAM_COLORS[p.color % 4]); }
+
   dispose() { this.el.innerHTML = ''; this.el.hidden = true; this.g.clearRect(0, 0, this.over.width, this.over.height); }
 
   // --- command card ---
@@ -46,7 +58,7 @@ export class Hud {
     if (units.length) {
       if (this.submenu === 'build' && workers.length) {
         let i = 0;
-        for (const r of Data.BUILD_MENU) if (hasBuilding(race, r)) { const why = sim.whyNot(me, 'building', r), d = Data.BUILDINGS[r]; out[i++] = { img: portrait(race, r), tip: tip(buildingName(race, r), d.role, sim.cost(me, 'building', r), d.desc, why), why, on: m.mode === 'build' && m.buildRole === r, run: () => m.beginBuild(r) }; }
+        for (const r of Data.BUILD_MENU) if (hasBuilding(race, r)) { const why = sim.whyNot(me, 'building', r), d = Data.BUILDINGS[r]; out[i++] = { img: this.face(me, r), tip: tip(buildingName(race, r), d.role, sim.cost(me, 'building', r), d.desc, why), why, on: m.mode === 'build' && m.buildRole === r, run: () => m.beginBuild(r) }; }
         out[11] = { icon: ICON.back, tip: '<b>Back</b>', run: () => { this.submenu = ''; m.setMode(''); } };
         return out;
       }
@@ -60,7 +72,7 @@ export class Hud {
     let i = 0;
     for (const r of Data.BUILDINGS[b.role].trains || []) if (hasUnit(race, r)) {
       const why = sim.whyNot(me, 'unit', r), s = sim.stats(me, r), d = Data.UNITS[r];
-      out[i++] = { img: portrait(race, r), tip: tip(unitName(race, r) + (s.elite ? ' (elite)' : ''), d.role, sim.cost(me, 'unit', r), `${d.desc}\nLife ${Math.round(s.hp)}, attack ${s.atk}, armour ${s.arm}/${s.parm}. Shift trains five.`, why), why, run: (five) => m.issue({ t: 'train', id: least().id, u: r, n: five ? 5 : 1 }) };
+      out[i++] = { img: this.face(me, r), tip: tip(unitName(race, r) + (s.elite ? ' (elite)' : ''), d.role, sim.cost(me, 'unit', r), `${d.desc}\nLife ${Math.round(s.hp)}, attack ${s.atk}, armour ${s.arm}/${s.parm}. Shift trains five.`, why), why, run: (five) => m.issue({ t: 'train', id: least().id, u: r, n: five ? 5 : 1 }) };
     }
     if (i && b.role !== 'hall') i = Math.max(i, 4);
     const p = sim.players[me];
@@ -99,7 +111,7 @@ export class Hud {
   info() {
     const { m, sim } = this, L = m.ents(), box = this.$('info'), col = (o) => (o >= 0 ? Data.TEAM_COLORS[sim.players[o].color % 4] : '#7b6339');
     let h = '';
-    const pic = (e) => { const race = e.owner >= 0 ? sim.players[e.owner].race : ''; return e.isResource ? ICON[e.role] : `<img src="${portrait(race, e.role)}" alt="">`; };
+    const pic = (e) => (e.isResource ? ICON[e.role] : `<img src="${this.face(e.owner, e.role)}" alt="">`);
     if (!L.length) {
       const r = Data.RACES[m.race], idle = sim.list.filter((e) => e.alive && e.owner === m.me && e.role === 'worker' && e.order === IDLE).length;
       h = `<div id="one"><h3>${r.name}</h3><p>${esc(r.motto)}</p><p class="b">${esc(r.bonus_text)}</p>${idle ? `<p class="w">${idle} idle worker${idle > 1 ? 's' : ''} (press period)</p>` : ''}</div>`;
@@ -122,7 +134,7 @@ export class Hud {
           if (e.owner === m.me && !e.queue.length) b += `<p>${[d.supply ? `Supports ${d.supply} supply.` : '', d.drop ? 'Workers drop resources here.' : ''].join(' ')}</p>`;
           if (e.owner === m.me && e.queue.length) {
             const q0 = e.queue[0];
-            b += `<p class="c">${esc(q0.kind === 'unit' ? unitName(race, q0.id) : techName(race, q0.id))}: ${Math.floor(q0.t / q0.total * 100)}%${q0.kind === 'unit' && !q0.reserved ? ' (needs supply)' : ''}</p><div class="que">${e.queue.map((q, i) => `<div class="por" data-q="${i}" title="Click to cancel">${q.kind === 'unit' ? `<img src="${portrait(race, q.id)}" alt="">` : techIcon(q.id)}${i ? '' : `<i style="--w:${Math.round(q.t / q.total * 100)}%"></i>`}</div>`).join('')}</div>`;
+            b += `<p class="c">${esc(q0.kind === 'unit' ? unitName(race, q0.id) : techName(race, q0.id))}: ${Math.floor(q0.t / q0.total * 100)}%${q0.kind === 'unit' && !q0.reserved ? ' (needs supply)' : ''}</p><div class="que">${e.queue.map((q, i) => `<div class="por" data-q="${i}" title="Click to cancel">${q.kind === 'unit' ? `<img src="${this.face(e.owner, q.id)}" alt="">` : techIcon(q.id)}${i ? '' : `<i style="--w:${Math.round(q.t / q.total * 100)}%"></i>`}</div>`).join('')}</div>`;
           }
         }
       }
@@ -162,11 +174,8 @@ export class Hud {
   }
 
   terrain() {
-    const { map } = this.sim, n = map.n, t = map.template, c = this.ground = document.createElement('canvas'), x = c.getContext('2d'), im = x.createImageData(n, n), hex = (h, k = 1) => [1, 3, 5].map((i) => Math.min(255, parseInt(h.slice(i, i + 2), 16) * k));
-    c.width = c.height = n;
-    const C = { [WATER]: hex(t.water, 1.25), [CLIFF]: hex(t.rock, .8), [THICKET]: hex(t.ground, .52), [PAVING]: hex(t.rock, 1.1), [BRIDGE]: hex(t.rock, 1.1), [RAMP]: hex(t.dirt) }, base = hex(t.ground, .95);
-    for (let i = 0; i < n * n; i++) { const q = C[map.cells[i]] || base, k = .94 + .12 * ((i * 7919) % 13) / 13; im.data.set([q[0] * k, q[1] * k, q[2] * k, 255], i * 4); }
-    x.putImageData(im, 0, 0);
+    const n = this.sim.map.n;
+    this.ground = mapPicture(this.sim.map);
     this.veil = document.createElement('canvas'); this.veil.width = this.veil.height = n; this.vx = this.veil.getContext('2d'); this.vim = this.vx.createImageData(n, n);
   }
 
@@ -196,23 +205,29 @@ export class Hud {
 
   alert(x, y) { this.note('You are under attack! (Space to look)', 'alarm'); this.pings.push({ x, y, t: 0 }); }
 
-  // --- pause and result ---
+  // --- waiting, pause and result ---
 
+  wait(on) { const M = this.$('menu'); M.hidden = !on; if (on) M.innerHTML = '<div class="panel menu"><h2>Nearly there</h2><p>Waiting for the other players to load the battlefield.</p></div>'; }
+
+  /** The menu. An online match runs on behind it. */
   menu() {
     const M = this.$('menu'), { m } = this, a = m.app;
+    if (m.waiting || m.done) return;
     if (!M.hidden) { M.hidden = true; m.paused = false; return; }
     M.hidden = false; m.paused = true;
+    const leave = !m.online ? 'Quit to title' : m.guest ? 'Leave the match' : 'Close the room', note = !m.online ? '' : m.guest ? 'If you leave, the computer takes over your side.' : 'You host this match: if you leave, it ends for everyone.';
     const draw = () => {
-      M.innerHTML = `<div class="panel menu"><h2>Paused</h2><button class="go" data-k="resume">Resume</button><button data-k="quality">Graphics: ${a.qualityName()}</button><button data-k="sound">Sound: ${a.set.sound ? 'on' : 'off'}</button><button data-k="music">Music: ${a.set.music ? 'on' : 'off'}</button><button data-k="voices">Voices: ${a.set.voices ? 'on' : 'off'}</button><button data-k="quit">Quit to title</button><p>${a.help}</p></div>`;
-      M.querySelectorAll('button').forEach((b) => { b.onclick = () => { const k = b.dataset.k; a.audio.play('click', { gain: .5 }); if (k === 'resume') this.menu(); else if (k === 'quit') a.title(); else { if (k === 'quality') a.setQuality((a.set.quality + 2) % 3, true); else a.toggle(k); draw(); } }; });
+      M.innerHTML = `<div class="panel menu"><h2>${m.online ? 'Menu' : 'Paused'}</h2><button class="go" data-k="resume">Resume</button><button data-k="quality">Graphics: ${a.qualityName()}</button><button data-k="sound">Sound: ${a.set.sound ? 'on' : 'off'}</button><button data-k="music">Music: ${a.set.music ? 'on' : 'off'}</button><button data-k="voices">Voices: ${a.set.voices ? 'on' : 'off'}</button><button data-k="quit">${leave}</button>${note ? `<p class="warn">${note}</p>` : ''}<p>${a.help}</p></div>`;
+      M.querySelectorAll('button').forEach((b) => { b.onclick = () => { const k = b.dataset.k; a.audio.play('click', { gain: .5 }); if (k === 'resume') this.menu(); else if (k === 'quit') a.leaveMatch(); else { if (k === 'quality') a.setQuality((a.set.quality + 2) % 3, true); else a.toggle(k); draw(); } }; });
     };
     draw();
   }
 
   result(won) {
-    const M = this.$('menu'), S = this.sim;
-    M.hidden = false; this.$('tip').hidden = true;
-    M.innerHTML = `<div class="panel over"><h2>${won ? 'Victory' : 'Defeat'}</h2><p>The war lasted ${clock(S.time)}.</p><table><tr>${['Player', 'Race', 'Trained', 'Killed', 'Lost', 'Razed', 'Gathered', 'Techs'].map((h) => `<th>${h}</th>`).join('')}</tr>${S.players.map((p) => `<tr><td style="--c:${Data.TEAM_COLORS[p.color % 4]}">${esc(p.name)}</td><td>${Data.RACES[p.race].name}</td>${['trained', 'killed', 'lost', 'razed'].map((k) => `<td>${p.stats[k]}</td>`).join('')}<td>${p.stats.gold + p.stats.aether}</td><td>${p.stats.techs}</td></tr>`).join('')}</table><button class="go">Back to title</button></div>`;
-    M.querySelector('button').onclick = () => this.m.app.title();
+    const M = this.$('menu'), S = this.sim, { m } = this, on = !S.over;      // on: the others still fight
+    M.hidden = false; this.$('tip').hidden = true; m.paused = false;
+    const back = m.online ? (on ? (m.guest ? 'Leave the match' : 'Close the room') : 'Back to the room') : 'Back to title';
+    M.innerHTML = `<div class="panel over"><h2>${won ? 'Victory' : 'Defeat'}</h2><p>${on ? 'The war goes on without you.' : `The war lasted ${clock(S.time)}.`}</p><table><tr>${['Player', 'Race', 'Team', 'Trained', 'Killed', 'Lost', 'Razed', 'Gathered', 'Techs'].map((h) => `<th>${h}</th>`).join('')}</tr>${S.players.map((p) => `<tr><td style="--c:${Data.TEAM_COLORS[p.color % 4]}">${esc(p.name)}</td><td>${Data.RACES[p.race].name}</td><td>${p.team + 1}</td>${['trained', 'killed', 'lost', 'razed'].map((k) => `<td>${p.stats[k]}</td>`).join('')}<td>${p.stats.gold + p.stats.aether}</td><td>${p.stats.techs}</td></tr>`).join('')}</table>${on ? '<button class="go" data-k="watch">Watch the rest</button>' : ''}<button class="${on ? '' : 'go'}" data-k="back">${back}</button></div>`;
+    M.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (b.dataset.k === 'watch') { M.hidden = true; m.watch(); } else m.app.leaveMatch(); }; });
   }
 }

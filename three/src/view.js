@@ -91,6 +91,9 @@ export class View {
   }
 
   cellSeen(x, y) { const n = this.sim.n, i = Math.floor(x / CELL), j = Math.floor(y / CELL); return i >= 0 && j >= 0 && i < n && j < n ? this.seen[j * n + i] : 0; }
+
+  /** Lifts the fog for good. */
+  reveal() { this.fowOn = false; this.fowData.fill(255); this.fowTex.needsUpdate = true; this.seen.fill(2); }
   canSee(e) { if (!this.fowOn || (e.owner >= 0 && this.sim.team(e.owner) === this.sim.team(this.me))) return true; const s = this.cellSeen(e.x, e.y); return e.isUnit ? s === 2 : s >= 1; }
   watching(x, y) { return !this.fowOn || this.cellSeen(x, y) === 2; }
 

@@ -314,11 +314,16 @@ export class Sim {
 
   // --- stepping ---
 
+  /** Sorts the units into squares, so that near() only looks at the neighbours. */
+  sort() {
+    this.buckets.clear();
+    for (const e of this.list) if (e.alive && e.isUnit) { const k = Math.floor(e.x / BUCKET) * 1000 + Math.floor(e.y / BUCKET), b = this.buckets.get(k); if (b) b.push(e); else this.buckets.set(k, [e]); }
+  }
+
   step() {
     if (this.over) return;
     this.time += STEP;
-    this.buckets.clear();
-    for (const e of this.list) if (e.alive && e.isUnit) { const k = Math.floor(e.x / BUCKET) * 1000 + Math.floor(e.y / BUCKET), b = this.buckets.get(k); if (b) b.push(e); else this.buckets.set(k, [e]); }
+    this.sort();
     for (const e of [...this.list]) if (e.alive) { if (e.isUnit) this.unit(e); else if (e.isBuilding) this.building(e); }
     this.separate();
     this.list = this.list.filter((e) => e.alive || (this.ents.delete(e.id), false));

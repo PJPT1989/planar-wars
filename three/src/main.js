@@ -1,4 +1,4 @@
-// Start-up, the title screen and the frame loop.
+// Start-up, the way between the menus and the matches, and the frame loop.
 import * as THREE from 'three';
 import { Data } from './data.js';
 import { loadTextures, loadGround } from './models.js';
@@ -6,19 +6,26 @@ import { Match } from './match.js';
 import { Post } from './post.js';
 import { Audio } from './audio.js';
 import { shoot } from './portraits.js';
+import { Menu } from './menu.js';
+import { Net, players, inviteCode, testArgs } from './net.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search), KEY = 'planar-wars-3d';
-const RACES = ['dominaria', 'phyrexia'], NAMES = ['LOW', 'MEDIUM', 'HIGH'], FOES = ['Karsa', 'Vexil', 'Orden'];
+const NAMES = ['LOW', 'MEDIUM', 'HIGH'];
+const SEATS = [['human', 'dominaria'], ['ai', 'phyrexia'], ['closed', 'random'], ['closed', 'random']].map(([kind, race], team) => ({ kind, race, team, level: 0 }));
 
 class App {
   constructor() {
     this.canvas = $('view');
-    this.set = { quality: 2, sound: true, music: true, voices: true, race: 'dominaria', foe: 'phyrexia', count: 1, level: 0, ...this.read() };
+    this.set = { quality: 2, sound: true, music: true, voices: true, name: 'Commander', skirmish: { map: 0, seats: SEATS }, ...this.read() };
     if (Q.has('q')) this.set.quality = +Q.get('q');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.post = new Post(r); this.audio = new Audio(this.set);
     this.help = 'Left click selects, drag selects many, double click selects all of a kind. Right click moves, attacks, gathers, builds or sets a rally point. Command keys: Q W E R / A S D F / Z X C V. Ctrl+1 to 9 makes a group. H: town hall, period: idle worker, space: last attack. Arrows or the screen edge move the view, the wheel zooms. L: graphics, M: sound, N: music, +/-: game speed.';
+    this.net = new Net({
+      lobby: () => { if (this.match?.demo && !this.busy) this.menu.go('multi'); }, status: () => { if (this.menu.shown && this.menu.name === 'multi') this.menu.draw(); },
+      start: (cfg) => this.online(cfg), go: () => this.match?.go(), left: () => this.roomClosed() });
+    this.menu = new Menu(this);
     const wake = () => this.audio.start(); addEventListener('pointerdown', wake); addEventListener('keydown', wake);
     addEventListener('resize', () => this.resize());
   }
@@ -40,7 +47,11 @@ class App {
   async start() {
     this.progress(.05, 'Loading textures');
     await loadTextures();
-    if (Q.has('race')) await this.play({ race: Q.get('race'), foe: Q.get('foe') || 'phyrexia', count: +(Q.get('count') || 1), level: +(Q.get('level') || 0), map: +(Q.get('map') || 0), seed: +(Q.get('seed') || 7) }); else await this.title();
+    if (Q.has('race')) {                                            // a match straight from the address, for tests and pictures
+      const rest = [0, 1, 2, 3], n = +(Q.get('count') || 1), foes = (Q.get('foe') || 'phyrexia').split(',');
+      await this.play({ map: +(Q.get('map') || 0), seed: +(Q.get('seed') || 7), me: 0, players: rest.slice(0, n + 1).map((i) => ({ name: i ? 'Foe ' + i : 'You', race: i ? foes[(i - 1) % foes.length] : Q.get('race'), team: i, color: [1, 0, 2, 3][i], ai: i ? +(Q.get('level') || 0) : -1, start: [1, 0, 2, 3][i] })) });
+    } else await this.title(inviteCode() ? 'multi' : 'main');
+    if (testArgs.host || testArgs.join) this.robot();
     if (!Q.has('hold')) this.renderer.setAnimationLoop((t) => this.tick(t));
     window.ready = true;
   }
@@ -53,7 +64,7 @@ class App {
     await loadGround(Data.MAPS[cfg.map].id);
     const m = this.match = new Match(this, cfg);
     await m.view.load((d, n) => this.progress(.1 + .6 * d / n, note));
-    if (!m.demo) for (const r of new Set(cfg.players.map((p) => p.race))) await shoot(this.renderer, r, Data.TEAM_COLORS[cfg.players.find((p) => p.race === r).color], m.view.scene.environment);
+if (!m.demo) for (const p of cfg.players) await shoot(this.renderer, p.race, Data.TEAM_COLORS[p.color % 4], m.view.scene.environment);
     this.progress(.85, 'Raising the banners'); m.view.setQuality(this.set.quality); this.resize(); m.begin();
     if (m.demo) {                                                  // skip ahead to a proper fight
       const fighting = () => m.sim.list.filter((e) => e.isUnit && e.role !== 'worker' && e.engage).length;
@@ -65,31 +76,48 @@ class App {
     L.style.opacity = 0; setTimeout(() => { L.hidden = true; }, 700);
   }
 
-  demo() { return this.title(); }
-
-  async title() {
-    $('title').hidden = true;
-    await this.run({ map: 0, seed: Q.has('seed') ? +Q.get('seed') : 100 + Math.floor(Math.random() * 900), me: -1, players: [{ name: 'A', race: 'dominaria', team: 0, color: 1, ai: 1 }, { name: 'B', race: 'phyrexia', team: 1, color: 0, ai: 1 }] }, 'Gathering the armies');
+  /** The title's battle: two races on one of the maps, both played by the computer. */
+  async title(screen = 'main') {
+    this.menu.hide();
+    const mix = Data.RACE_ORDER.map((r) => [Math.random(), r]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), fixed = Q.has('seed'), pair = fixed ? ['dominaria', 'phyrexia'] : mix, colors = { phyrexia: 0, dominaria: 1, ravnica: 2, avishkar: 3 };
+    await this.run({ map: fixed ? +(Q.get('map') || 0) : Math.floor(Math.random() * 4), seed: fixed ? +Q.get('seed') : 100 + Math.floor(Math.random() * 900), me: -1, players: [0, 1].map((i) => ({ name: 'AB'[i], race: pair[i], team: i, color: colors[pair[i]], ai: 1 })) }, 'Gathering the armies');
     this.audio.music(['title', 'title2', 'title3']);
-    const T = $('title'), s = this.set, opt = (k, list) => `<div class="opts">${list.map(([v, n]) => `<button data-k="${k}" data-v="${v}" class="${String(s[k]) === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    const draw = () => {
-      T.innerHTML = `<h1>Planar<br>Wars</h1><p class="tag">Two planes, one meadow. Gather, build and bring down every hall that is not yours.</p>
-        <div class="setup panel"><div class="row">Your race${opt('race', RACES.map((r) => [r, Data.RACES[r].name]))}</div><div class="row">Enemies${opt('foe', RACES.map((r) => [r, Data.RACES[r].name]))}</div><div class="row">How many${opt('count', [[1, 'One'], [2, 'Two'], [3, 'Three']])}</div><div class="row">Difficulty${opt('level', Data.AI_LEVELS.map((n, i) => [i, n]))}</div><small>${Data.RACES[s.race].blurb} ${Data.RACES[s.race].bonus_text}</small><button class="go">Start the war</button></div>
-        <div class="tools"><button data-t="quality">Graphics: ${this.qualityName()}</button><button data-t="sound">Sound: ${s.sound ? 'on' : 'off'}</button><button data-t="music">Music: ${s.music ? 'on' : 'off'}</button><button data-t="help">How to play</button></div><p class="tag" id="how" hidden style="font-size:1.12rem">${this.help}</p>`;
-      T.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { this.audio.start(); const k = b.dataset.k, v = b.dataset.v; s[k] = k === 'count' || k === 'level' ? +v : v; this.save(); this.audio.play('tick', { gain: .5 }); draw(); }; });
-      T.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { const k = b.dataset.t; if (k === 'help') { $('how').hidden = !$('how').hidden; return; } if (k === 'quality') this.setQuality((s.quality + 2) % 3, true); else this.toggle(k); draw(); }; });
-      T.querySelector('.go').onclick = () => { this.audio.start(); this.audio.play('built', { gain: .6 }); this.play({ race: s.race, foe: s.foe, count: s.count, level: s.level, seed: 1 + Math.floor(Math.random() * 99999) }); };
-    };
-    draw(); T.hidden = false;
+    this.menu.go(screen);
   }
 
-  async play({ race, foe, count, level, seed, map = 0 }) {
-    $('title').hidden = true;
-    const mine = race === 'phyrexia' ? 0 : 1, rest = [0, 1, 2, 3].filter((c) => c !== mine), players = [{ name: 'You', race, team: 0, color: mine, ai: -1, start: 1 }];
-    for (let i = 0; i < count; i++) players.push({ name: FOES[i], race: foe, team: i + 1, color: rest[i], ai: level, start: [0, 2, 3][i] });
-    await this.run({ map, seed, me: 0, players }, 'Marching to ' + Data.MAPS[map].name);
-    this.audio.music([race, race + '2', race + '3']); this.canvas.focus();
+  /** The title's battle is over: another one, unless someone is reading or waiting in a room. */
+  demo() { if (!this.match?.demo || this.busy) return; if (this.menu.name === 'main') this.title(); else setTimeout(() => this.demo(), 6000); }
+
+  async skirmish() {
+    const k = this.set.skirmish, list = players(k.seats.map((s) => ({ ...s, name: s.kind === 'human' ? 'You' : '' })));
+    await this.play({ map: k.map, seed: 1 + Math.floor(Math.random() * 99999), players: list, me: list.findIndex((p) => p.ai < 0) });
   }
+
+  async play(cfg) {
+    this.menu.hide();
+    await this.run(cfg, 'Marching to ' + Data.MAPS[cfg.map].name);
+    const r = cfg.players[cfg.me].race; this.audio.music([r, r + '2', r + '3']); this.canvas.focus();
+  }
+
+  // --- online ---
+
+  async online(cfg) {
+    while (this.busy) await new Promise((r) => setTimeout(r, 50));
+    await this.play(cfg);
+    if (this.net.role) this.net.ready(this.match); else this.title('multi');       // the room closed while this loaded
+  }
+
+  /** From a match back to where it was started. */
+  leaveMatch() {
+    const m = this.match;
+    if (!m.online) { this.title(); return; }
+    if (m.sim.over) this.net.backToRoom(); else this.net.leave();
+    this.title('multi');
+  }
+
+  roomClosed() { const m = this.match; if (this.busy) return; if (m?.online && !m.sim.over) this.title('multi'); else if (m?.demo) this.menu.go('multi'); }
+
+  setName(n) { this.set.name = n.trim().slice(0, 16) || 'Commander'; this.save(); }
 
   tick(t) {
     const dt = Math.min(.1, (t - (this.last ?? t)) / 1000); this.last = t;
@@ -99,8 +127,20 @@ class App {
     if (!this.set.chosen && dt > 0 && !document.hidden && this.set.quality > 0) { this.frames++; this.slow = (this.slow || 0) * .985 + dt * .015; if (this.frames > 240 && this.slow > 1 / 32) { this.frames = 0; this.set.quality--; this.save(); this.match.view.setQuality(this.set.quality); this.resize(); this.match.hud?.note('Graphics lowered to ' + this.qualityName() + ' for speed (L changes it)'); } }
   }
 
+  /** ?pwnet=...: plays an online match without a person. */
+  robot() {
+    const a = testArgs, n = this.net;
+    if (a.host) n.host('Host'); else n.join(a.join, 'Guest');
+    const wait = setInterval(() => { if (n.isHost && !n.inMatch && n.guests.length + 1 >= +(a.start || 2)) { clearInterval(wait); n.startMatch(); } }, 300);
+  }
+
   draw(dt) { this.renderer.info.reset(); this.match.frame(dt); this.post.render(); }
 }
+
+// Browsers stop drawing a page nobody looks at, but a host's match has to go on for the guests.
+let clock = performance.now();
+const behind = () => { const t = performance.now(), dt = (t - clock) / 1000; clock = t; if (document.hidden && !app.busy && app.match?.online) app.match.advance(Math.min(dt, 2), 20); };
+try { new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 100)']))).onmessage = behind; } catch { setInterval(behind, 100); }
 
 const app = window.app = new App();
 app.start().catch((e) => { console.error(e); $('note').textContent = 'The game could not start in this browser. It needs WebGL 2 (a current Chrome, Edge, Firefox or Safari).'; });

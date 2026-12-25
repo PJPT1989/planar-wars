@@ -6,15 +6,17 @@ import { Sim, STEP, IDLE } from './sim.js';
 import { AI } from './ai.js';
 import { View } from './view.js';
 import { Hud, KEYS } from './hud.js';
+import { apply } from './snapshot.js';
 
 const ROLE_RANK = ['champion', 'caster', 'flyer', 'siege', 'cavalry', 'infantry', 'spear', 'archer', 'worker'];
 
 export class Match {
-  /** cfg: { map, seed, players, me (-1 for the title's demo) } */
+  static AI = AI;
+  /** cfg: { map, seed, players, me (-1 for the title's demo), online, guest (the host runs the Sim) } */
   constructor(app, cfg) {
-    this.app = app; this.cfg = cfg; this.me = cfg.me; this.demo = cfg.me < 0;
-    this.sim = new Sim(cfg.map, cfg.seed, cfg.players, (e) => this.event(e));
-    this.ais = this.sim.players.filter((p) => p.ai >= 0).map((p) => new AI(this.sim, p.index, p.ai));
+    this.app = app; this.cfg = cfg; this.me = cfg.me; this.demo = cfg.me < 0; this.online = !!cfg.online; this.guest = !!cfg.guest; this.net = cfg.online ? app.net : null; this.snaps = []; this.waiting = this.online;
+    this.sim = new Sim(cfg.map, cfg.seed, cfg.players, (e) => { this.event(e); if (this.online && !this.guest) this.net.forward(this.sim, e); });
+    this.ais = this.guest ? [] : this.sim.players.filter((p) => p.ai >= 0).map((p) => new AI(this.sim, p.index, p.ai));
     this.view = new View(app.renderer, this.sim, this.me, this.demo ? null : app.audio);
     this.acc = 0; this.alpha = 0; this.speed = 1; this.paused = false; this.selection = []; this.groups = {}; this.mode = ''; this.overT = -1; this.mouse = { x: -1, y: -1, over: false }; this.keys = new Set(); this.lastClick = 0; this.lastGroup = [0, 0];
     this.race = this.me >= 0 ? this.sim.players[this.me].race : '';
@@ -22,18 +24,45 @@ export class Match {
     app.audio.quiet = this.demo; app.audio.map = Data.MAPS[cfg.map].id;
   }
 
-  begin() { if (!this.demo) { this.hud = new Hud(this); this.bind(); } }
+  begin() { if (!this.demo) { this.hud = new Hud(this); this.bind(); if (this.waiting) this.hud.wait(true); } }
 
-  issue(cmd) { if (this.me >= 0) this.sim.command(this.me, cmd); }
+  /** Online: everyone has loaded. */
+  go() { this.waiting = false; this.acc = 0; this.hud?.wait(false); }
+
+  issue(cmd) { if (this.me < 0) return; if (this.guest) this.net.command(cmd); else this.sim.command(this.me, cmd); }
+
+  // --- online ---
+
+  /** Host: an order from a guest, for the side that is theirs. */
+  guestCommand(peer, cmd) { const i = this.cfg.players.findIndex((p) => p.peer === peer); if (i >= 0 && this.sim.players[i].ai < 0 && !this.waiting && cmd && typeof cmd === 'object') this.sim.command(i, cmd); }
+
+  /** Host: a computer player takes over from someone who left. */
+  peerLeft(peer) {
+    const p = this.sim.players[this.cfg.players.findIndex((x) => x.peer === peer)];
+    if (!p || p.ai >= 0 || !p.alive) return;
+    const e = { t: 'notice', p: -1, text: `${p.name} left. The computer takes over.` };
+    p.ai = 1; p.name += ' (computer)'; this.ais.push(new AI(this.sim, p.index, 1)); this.event(e); this.net.forward(this.sim, e);
+  }
+
+  /** Runs the match for dt seconds, whether or not anything is drawn. */
+  advance(dt, most = 6) {
+    if (this.waiting) return;
+    this.acc += dt * this.speed;
+    if (this.guest) {                            // plays the host's snapshots back at an even pace, a little faster when they pile up
+      if (this.snaps.length > 8) this.snaps.splice(0, this.snaps.length - 2);
+      if (this.snaps.length > 2) this.acc += dt * .2;
+      while (this.acc >= STEP && this.snaps.length) { apply(this.sim, this.snaps.shift()); this.acc -= STEP; }
+      this.acc = Math.min(this.acc, STEP);
+    } else {
+      let k = 0;
+      while (this.acc >= STEP && k < most) { for (const a of this.ais) a.update(STEP); this.sim.step(); this.acc -= STEP; k++; if (this.online) this.net.send(this.sim); }
+      if (k >= most) this.acc = 0;
+    }
+    this.alpha = this.acc / STEP;
+  }
 
   frame(dt) {
-    if (!this.paused) {
-      this.acc += Math.min(dt, .25) * this.speed;
-      let k = 0;
-      while (this.acc >= STEP && k < 6) { for (const a of this.ais) a.update(STEP); this.sim.step(); this.acc -= STEP; k++; }
-      if (k >= 6) this.acc = 0;
-      this.alpha = this.acc / STEP;
-    }
+    if (!this.paused || this.online) this.advance(Math.min(dt, .25));
     const v = this.view;
     if (this.demo) { this.demoCamera(dt); v.update(dt, this.alpha); return; }
     this.selection = this.selection.filter((id) => { const e = this.sim.get(id); return e?.alive && (e.owner === this.me || v.canSee(e)); });
@@ -44,9 +73,14 @@ export class Match {
     if (this.mode === 'build' && on) { const c = this.buildCell(m.x, m.y); v.ghost = { race: this.race, role: this.buildRole, cx: c.x, cy: c.y, ok: this.sim.canPlace(this.buildRole, c.x, c.y) }; }
     v.hover = on && !this.box ? v.entAt(m.x, m.y)?.id || 0 : 0;
     v.update(dt, this.alpha, !this.paused);
-    if (this.overT >= 0 && (this.overT += dt) > 2.2 && !this.done) { this.done = true; const won = this.sim.players[this.me].alive; this.app.audio.play(won ? 'win' : 'lose', { gain: .8, late: 3 }); this.hud.result(won); }
+    if (this.overT >= 0 && (this.overT += dt) > 2.2 && !this.done) { this.done = true; const won = this.won(); this.app.audio.play(won ? 'win' : 'lose', { gain: .8, late: 3 }); this.hud.result(won); }
     this.hud.frame(dt);
   }
+
+  won() { return this.sim.over ? this.sim.winner === this.sim.team(this.me) : this.sim.players[this.me].alive; }
+
+  /** Beaten, but the others fight on: look around freely until it ends. */
+  watch() { this.watching = true; this.done = false; this.overT = -1; this.select([]); this.view.reveal(); }
 
   /** The title's camera drifts over the busiest part of a battle between two computer players. */
   demoCamera(dt) {
@@ -80,7 +114,7 @@ export class Match {
     }, o);
     document.addEventListener('pointerleave', () => { this.mouse.inside = false; }, o);
     c.addEventListener('pointerdown', (e) => {
-      at(e); c.focus(); if (this.paused || this.done) return;
+      at(e); c.focus(); if (this.paused || this.done || this.waiting) return;
       c.setPointerCapture(e.pointerId);
       if (e.button === 1) { this.panning = true; e.preventDefault(); return; }
       if (e.button === 2) { if (this.mode) this.setMode(''); else this.order(e.clientX, e.clientY, false); return; }
@@ -123,7 +157,7 @@ export class Match {
     if (c === 'KeyH') { const x = hall(); if (x) { this.select([x.id]); this.view.lookAt(x.x, x.y); } return; }
     if (c === 'Period' || c === 'Home') { this.idleWorker(); return; }
     if (c === 'Space') { if (this.lastAlert) this.view.lookAt(this.lastAlert.x, this.lastAlert.y); return; }
-    if (/^(Equal|NumpadAdd|Minus|NumpadSubtract)$/.test(c)) { this.speed = Math.min(3, Math.max(.5, this.speed * (/Equal|Add/.test(c) ? 1.5 : 1 / 1.5))); if (Math.abs(this.speed - 1) < .1) this.speed = 1; h.note(`Speed x${this.speed.toFixed(1)}`); return; }
+    if (/^(Equal|NumpadAdd|Minus|NumpadSubtract)$/.test(c)) { if (this.online) { h.note('Online matches run at normal speed'); return; } this.speed = Math.min(3, Math.max(.5, this.speed * (/Equal|Add/.test(c) ? 1.5 : 1 / 1.5))); if (Math.abs(this.speed - 1) < .1) this.speed = 1; h.note(`Speed x${this.speed.toFixed(1)}`); return; }
     const i = KEYS.indexOf(c); if (i >= 0 && !e.ctrlKey && !e.metaKey) h.press(i, e.shiftKey);
   }
 
@@ -200,14 +234,14 @@ export class Match {
     if (!h) { if (e.t === 'over') setTimeout(() => this.app.demo(), 6000); return; }
     const mine = e.p === this.me;
     switch (e.t) {
-      case 'notice': if (mine) this.refuse(e.text); break;
+      case 'notice': if (mine) this.refuse(e.text); else if (e.p < 0) h.note(e.text); break;
       case 'alert': if (mine) { this.lastAlert = { x: e.x, y: e.y }; h.alert(e.x, e.y); a.play(`alarm_${this.race}`, { gain: .6 }); } break;
       case 'trained': if (mine) { a.play('trained', { gain: .35 }); a.say(this.race, e.role, 'ready'); } break;
       case 'built': if (mine) { h.note(`${buildingName(this.race, e.role)} finished.`); a.play('built', { gain: .6 }); } break;
       case 'delivered': if (mine) a.at('coins', e.x, e.y, .28); break;
       case 'researched': if (mine) { h.note(`${techName(this.race, e.k)} researched.`); a.play(Data.TECHS[e.k].age ? 'age' : 'research', { gain: .7 }); } break;
       case 'defeated': h.note(mine ? 'You have been defeated.' : `${this.sim.players[e.p].name} has been defeated.`); if (!mine) a.play('bell', { gain: .5 }); else if (this.overT < 0) this.overT = 0; break;
-      case 'over': if (this.overT < 0) this.overT = 0; break;
+      case 'over': this.sim.over = true; this.sim.winner = e.team; if (this.overT < 0) this.overT = 0; break;
     }
   }
 

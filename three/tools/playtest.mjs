@@ -23,11 +23,18 @@ const play = (s) => ev((x) => window.play(x), s), pic = async (n) => { await ev(
 const at = (role, i = 0) => ev(([r, k]) => { const e = window.mine(r)[k]; return app.match.view.screen(e, e.isUnit ? 1 : 1.5); }, [role, i]);
 
 await pic('title');
+await p.click('text=Codex'); await p.waitForFunction('!app.menu.posing', null, { timeout: 60000 }); await p.click('button:has-text("Troops")'); await pic('codex');
+check('the codex shows every race', await ev(() => [...document.querySelectorAll('.tpl tbody tr:first-child img')].filter((i) => i.naturalWidth).length === 4));
+await p.click('text=Back'); await p.click('text=Skirmish'); await p.click('text=Ravnican Canals');
+await p.selectOption('[data-seat="2"][data-k="kind"]', '1'); await p.selectOption('[data-seat="0"][data-k="race"]', 'avishkar'); await p.selectOption('[data-seat="1"][data-k="race"]', 'ravnica');
+for (const i of [1, 2]) await p.selectOption(`[data-seat="${i}"][data-k="team"]`, '0');
+check('one team cannot start', await p.isDisabled('text=Start the war')); await p.selectOption('[data-seat="1"][data-k="team"]', '1'); await pic('skirmish');
+await p.selectOption('[data-seat="2"][data-k="kind"]', 'closed');
 await p.click('text=Start the war');
 await p.waitForFunction('app.match && !app.match.demo && !app.busy', null, { timeout: 60000 });
 await ev(() => { document.getElementById('loading').hidden = true; });
 await play(.3);
-check('one player and one opponent', await ev(() => app.match.sim.players.length === 2));
+check('the match that was chosen', await ev(() => app.match.sim.players.map((x) => x.race).join() === 'avishkar,ravnica' && app.match.cfg.map === 1));
 
 let s = await at('worker'); await p.mouse.click(s.x, s.y);
 check('click selects a worker', await ev(() => app.match.mine()[0]?.role === 'worker'));
@@ -70,6 +77,6 @@ const end = await ev(async () => { const m = app.match, AI = m.ais[0].constructo
 check('the match ends', end.done, JSON.stringify(end)); await pic('result');
 check('result table', await p.isVisible('text=The war lasted'));
 await p.click('text=Back to title'); await p.waitForFunction('app.match.demo && !app.busy', null, { timeout: 60000 });
-check('back at the title', await p.isVisible('text=Start the war'));
+check('back at the title', await p.isVisible('text=Skirmish'));
 console.log(fails.length ? `PLAYTEST failed: ${fails.join(', ')}` : 'PLAYTEST ok');
 await b.close(); srv.close(); process.exit(fails.length ? 1 : 0);
