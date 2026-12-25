@@ -124,7 +124,8 @@ metallic rasp, the Angel of the Host echoes, golems and colossi rumble; hounds, 
 Engine, servos and thopters growl, shriek, grind, beep and whirr. The Voices button on the title
 screen and in the menu turns them off.
 
-## The three.js trial
+## The three.js version
+This is the version that is live in the shop since 25 December 2026.
 `three/` holds the whole game rebuilt with new graphics and recorded sounds: four races, four maps,
 skirmishes with teams, online rooms and the codex. The rules are the same. Build it with
 `npm install && npm run build` in `three/` and serve `three/dist` from any web server. Rooms of the

@@ -7,7 +7,7 @@ screenshots. `README.md` is the player-facing guide and must stay accurate when 
 `docs/HISTORY.md` has every request Petr made and what was built. Sister projects:
 `PJPT1989/aether-drift`, `PJPT1989/defense-of-the-planes` and `PJPT1989/ashen-depths` (same
 tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection-shop`,
-`hry-planar-wars.html`, imported with its `tools/game_import.py`).
+`hry-planar-wars.html`): since 2026-12-25 it is the three.js version in `three/`; the Godot build is retired there.
 
 ## Running and testing (cloud or Linux)
 - `tools/setup_godot.sh` installs Godot 4.3 as `~/.local/bin/godot` and imports the project (the
@@ -77,7 +77,8 @@ tooling). The web build is published on Petr's shop (`PJPT1989/tomano-collection
 - Ground vertex colours are sRGB (the ground shader squares them).
 - Quality (`Game.quality`, L key, `user://settings.cfg`): as in the sister games.
 
-## The three.js trial (`three/`)
+## The three.js version (`three/`), live in the shop
+- To publish: `npm run build`, then copy `three/dist` over the shop's `games/planar-wars-3d/`.
 - `npm install`, `npm run build` (makes `dist/`), then `node tools/playtest.mjs [dir]` plays it in
   headless Chromium with mouse and keyboard and finishes a match (about 20 s, ends `PLAYTEST ok`);
   `node tools/simtest.mjs map players level seed` runs the rules alone. `node tools/shots.mjs
