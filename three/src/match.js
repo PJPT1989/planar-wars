@@ -19,7 +19,7 @@ export class Match {
     this.acc = 0; this.alpha = 0; this.speed = 1; this.paused = false; this.selection = []; this.groups = {}; this.mode = ''; this.overT = -1; this.mouse = { x: -1, y: -1, over: false }; this.keys = new Set(); this.lastClick = 0; this.lastGroup = [0, 0];
     this.race = this.me >= 0 ? this.sim.players[this.me].race : '';
     const n = 160 / 1; app.audio.dark = (x, z) => { const s = this.view.world.stain, i = Math.min(159, Math.max(0, z | 0)) * n + Math.min(159, Math.max(0, x | 0)); return s[i * 2 + 1] > .3 ? 1 : 0; };
-    app.audio.quiet = this.demo;
+    app.audio.quiet = this.demo; app.audio.map = Data.MAPS[cfg.map].id;
   }
 
   begin() { if (!this.demo) { this.hud = new Hud(this); this.bind(); } }

@@ -36,6 +36,8 @@ SRC = {
     'snap': 'Interface Percussion*', 'deny': 'Interface Deny*', 'coins': 'Ting Coins*', 'latch': 'MECHLtch_*', 'click': 'UIClick_*',
     'piece': 'GAMEBoard_Game Play*', 'horn_low': 'DSGNBram*Huge-32*', 'horn': 'DSGNBram*Huge-67*', 'shimmer': 'DSGNStngr_Power*',
     'braam': 'Transition Braam*', 'chord': 'Impact Hit Rapid*', 'fire': 'FIREBurn_*', 'firewhoosh': 'FIREWhsh_*', 'cheer': 'CRWDCheer_*',
+    'arc': 'ELECArc_ArcDesign*', 'arcs': 'ELECArc_ArcPower*', 'electric': 'ELECMisc_*', 'robot': 'ROBTMvmt_*', 'counter': 'MACHMech_*', 'spring': 'MECHMisc_*',
+    'salvo': '13 Fireworks*', 'bike': 'VEHMoto_Kawa*', 'clock': 'CLOCKTick_You*', 'aether': 'magic, energy flow, ast*', 'street': 'AMBTown_*', 'wind': 'WINDInt_Loop*',
     'bells': '25 Church Bells*', 'meadow': 'AMBSwmp_*', 'factory': 'AMBRoom_Factory*',
 }
 
@@ -149,6 +151,24 @@ one('fling', -11, lambda: mix((part('firewhoosh', 0.1, 1.3, 1.1, 0.02, 0.5), 0, 
 one('boom', -8, lambda: mix((part('blast', 0, 1.2, 0.8, 0.002, 0.5), 0, 0.9), (part('boom', 0.2, 1.7, 1, 0.002, 0.9, hi=900), 0, 0.8), (part('liquid', 0.1, 1.0, 0.7), 0.04, 0.4)))
 one('holyblade', -10, lambda: mix((part('slice', 0.15, 1.2, 1.0, 0.01, 0.5), 0, 0.9), (part('holy', 0.1, 1.0, 1.5, 0.03, 0.5), 0.05, 0.3)))
 one('roar', -10, lambda: mix((part('orc', 0.0, 1.0, 0.85, 0.02, 0.35), 0, 0.8), (part('thuds', 6.05, 6.9, 0.8), 0.2, 0.7)))
+# Ravnica: crossbows with a spark, stone fists, the Spark Cannon
+for i, k in enumerate([1.0, 1.15]):
+    one(f'xbow{i + 1}', -15, lambda k=k: mix((hit('latch', 0, 0.2, k=0.9 * k), 0, 0.7), (hit('whip', 0.46, 0.14, k=1.1 * k, lo=200), 0.01, 0.6), (part('arc', 0.1, 0.45, 1.4 * k, 0.01, 0.2, lo=900), 0.02, 0.35)))
+one('zaphit', -16, lambda: mix((part('arc', 0.3, 0.9, 1.25, 0.002, 0.25), 0, 0.8), (hit('arrow', 0.32, 0.25, k=1.2), 0, 0.5)))
+one('sparkgun', -9, lambda: mix((part('arcs', 4.5, 6.0, 1.1, 0.02, 0.5), 0, 0.9), (part('electric', 0, 1.2, 1.2, 0.002, 0.6), 0.12, 0.7)))
+one('sparkboom', -8, lambda: mix((part('electric', 0, 2.0, 0.9, 0.002, 1.0), 0, 0.9), (part('blast', 0, 1.0, 1.0, 0.002, 0.5), 0, 0.7), (part('arcs', 0.1, 1.3, 0.8, 0.002, 0.8), 0.05, 0.6)))
+for i, at in enumerate([3.07, 15.12]):
+    one(f'stone{i + 1}', -8, lambda at=at, i=i: mix((part('thuds', at - 0.05, at + 0.8, 0.75), 0, 1), (hit('rubble', 1.39, 0.6, k=0.7 + 0.1 * i), 0.09, 0.7), (part('boom', 0.2, 1.0, 1, 0.002, 0.6, hi=400), 0.09, 0.5)))
+# Avishkar: aether rifles, brass and engines
+for i, at in enumerate([2.35, 5.2]):
+    one(f'rifle{i + 1}', -14, lambda at=at, i=i: mix((hit('salvo', at, 0.3, k=1.7 + 0.2 * i, lo=250), 0, 0.8), (part('arc', 0.0, 0.4, 1.7, 0.002, 0.2, lo=1200), 0, 0.5)))
+one('cannon', -8, lambda: mix((hit('salvo', 20.3, 1.1, k=0.85), 0, 0.9), (part('blast', 0, 1.0, 0.9, 0.002, 0.5), 0, 0.6), (part('firewhoosh', 0.1, 1.0, 1.3, 0.02, 0.5), 0.05, 0.4)))
+one('shell', -8, lambda: mix((part('blast', 0, 1.2, 0.75, 0.002, 0.6), 0, 0.9), (part('boom', 0.2, 1.7, 1, 0.002, 0.9, hi=900), 0, 0.8), (part('debris', 0.35, 1.2, 1.0, 0.01, 0.5), 0.05, 0.5), (part('glass', 1.3, 1.9, 0.8, 0.02, 0.3), 0.08, 0.25)))
+for i, at in enumerate([3.07, 9.12]):
+    one(f'brass{i + 1}', -9, lambda at=at, i=i: mix((part('thuds', at - 0.05, at + 0.7, 1.0), 0, 0.8), (hit('lowmetal', 0.03, 0.8, k=1.3 + 0.15 * i, lo=80), 0.08, 0.7), (part('robot', 0.05, 0.6, 1.2), 0, 0.35)))
+one('rev', -13, lambda: part('bike', 2.6, 3.9, 1.0, 0.08, 0.5))
+one('die_a1', -13, lambda: mix((part('robot', 0.05, 0.9, 0.8, 0.005, 0.3), 0, 0.7), (part('arcs', 0, 0.9, 1.1, 0.01, 0.5), 0.1, 0.45), (hit('metalhit', 0.09, 0.6, k=0.8), 0.15, 0.5)))
+one('die_a2', -13, lambda: mix((part('spring', 1.2, 2.0, 0.8, 0.01, 0.2), 0, 0.6), (part('debris', 0.35, 1.2, 1.3, 0.01, 0.5), 0.15, 0.6), (hit('lowmetal', 0.03, 0.6, k=1.5), 0.3, 0.5)))
 # --- the fallen ---
 one('die_m1', -14, lambda: part('dying_m', 0.0, 0.7, 1.05, 0.01, 0.3))
 one('die_m2', -14, lambda: part('dying_m', 1.9, 2.55, 0.95, 0.01, 0.3))
@@ -169,6 +189,8 @@ for i, at in enumerate([1.32, 3.46, 7.07]):
     one(f'hammer{i + 1}', -16, lambda at=at, i=i: mix((hit('sticks', at, 0.2, k=0.75 + 0.06 * i, hi=3500), 0, 0.9), (hit('latch', 0.0, 0.12), 0.0, 0.4)))
 for i, k in enumerate([0.8, 0.95]):
     one(f'graft{i + 1}', -16, lambda k=k: mix((hit('pipe', 0.04, 0.4, k=k), 0, 0.7), (hit('squelch', 0, 0.25, k=k), 0.04, 0.7)))
+for i, k in enumerate([1.0, 1.2]):
+    one(f'wrench{i + 1}', -18, lambda k=k: mix((part('counter', 0, 0.25, k, 0.002, 0.08), 0, 0.8), (part('spring', 1.35, 1.75, 1.2 * k, 0.01, 0.1), 0.05, 0.35), (hit('tap', 0.13, 0.2, k=1.1 * k), 0.02, 0.5)))
 one('coins', -20, lambda: hit('coins', 0.1, 0.6, k=1.0, tail=0.3))
 # --- interface ---
 one('click', -20, lambda: hit('click', 0.0, 0.1))
@@ -182,6 +204,8 @@ one('research', -13, lambda: mix((part('chord', 0.1, 3.0, 1.0, 0.05, 1.2), 0, 0.
 one('age', -9, lambda: mix((part('horn', 0.1, 6.5, 1.0, 0.03, 3.0), 0, 1), (part('cheer', 0.0, 3.5, 1.0, 0.4, 2.0), 1.0, 0.35), (part('chord', 0.7, 3.0, 1.0, 0.01, 1.2), 0.0, 0.4)))
 one('alarm_dominaria', -12, lambda: mix((part('horn', 0.1, 1.5, 1.33, 0.03, 0.4, hi=4000), 0, 0.9), (part('horn', 0.1, 2.2, 1.78, 0.03, 0.9, hi=5000), 0.75, 0.8)))
 one('alarm_phyrexia', -11, lambda: mix((part('horn_low', 0.1, 2.6, 1.25, 0.03, 1.2), 0, 0.9), (part('werewolf', 0.2, 2.0, 0.7, 0.1, 0.9), 0.1, 0.5)))
+one('alarm_ravnica', -12, lambda: mix(*[(part('bells', 12.4, 14.6, 2.0, 0.005, 0.8, lo=150), 0.42 * i, 0.9 - 0.12 * i) for i in range(3)], (part('horn', 0.1, 1.8, 1.2, 0.03, 0.6, hi=3500), 0, 0.5)))
+one('alarm_avishkar', -12, lambda: mix((part('horn', 0.1, 1.5, 1.5, 0.03, 0.4, hi=5000), 0, 0.8), (part('horn', 0.1, 2.2, 2.0, 0.03, 0.9, hi=6000), 0.6, 0.7), (part('arcs', 4.4, 6.0, 1.0, 0.1, 0.6), 0.1, 0.3)))
 one('win', -8, lambda: mix((part('horn', 0.1, 7.5, 1.12, 0.03, 3.5), 0, 0.9), (part('cheer', 0.0, 9.0, 1.0, 0.3, 4.0), 0.6, 0.7), (part('chord', 0.1, 3.1, 1.0, 0.05, 1.2), 0, 0.5)))
 one('lose', -10, lambda: mix((part('braam', 0.1, 4.2, 0.8, 0.05, 1.0), 0, 0.9), (part('horn_low', 4.3, 9.0, 0.8, 0.1, 2.5), 1.4, 0.6)))
 one('bell', -17, lambda: part('bells', 12.4, 17.5, 1.0, 0.05, 2.0, lo=150))
@@ -198,6 +222,8 @@ for role, ev in B.items():
 LOOPS = {
     'amb_meadow': (-24, lambda: loop(read('meadow', 20, 47, mono=False), 3)),
     'amb_phyrexia': (-20, lambda: loop(band(read('factory', 0, 22, mono=False), 40, 2500), 3)),
+    'amb_canals': (-24, lambda: loop(band(read('street', 95, 121, mono=False), 160, 5000), 3)),
+    'amb_canyon': (-25, lambda: loop(np.stack([pitch(c, 0.62) for c in band(read('wind', 0.1, 7.4, mono=False), 120, 2600).T], 1), 2)),
     'fire': (-18, lambda: loop(read('fire', 0.2, 11.5, mono=False), 1.2)),
 }
 

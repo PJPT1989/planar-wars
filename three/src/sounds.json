@@ -224,5 +224,71 @@
  },
  "fire": {
   "loop": 10.1
+ },
+ "xbow1": {
+  "len": 0.27
+ },
+ "xbow2": {
+  "len": 0.237
+ },
+ "zaphit": {
+  "len": 0.48
+ },
+ "sparkgun": {
+  "len": 1.364
+ },
+ "sparkboom": {
+  "len": 2.222
+ },
+ "stone1": {
+  "len": 1.133
+ },
+ "stone2": {
+  "len": 1.133
+ },
+ "rifle1": {
+  "len": 0.3
+ },
+ "rifle2": {
+  "len": 0.3
+ },
+ "cannon": {
+  "len": 1.111
+ },
+ "shell": {
+  "len": 1.6
+ },
+ "brass1": {
+  "len": 0.88
+ },
+ "brass2": {
+  "len": 0.88
+ },
+ "rev": {
+  "len": 1.3
+ },
+ "die_a1": {
+  "len": 1.062
+ },
+ "die_a2": {
+  "len": 1.0
+ },
+ "wrench1": {
+  "len": 0.383
+ },
+ "wrench2": {
+  "len": 0.328
+ },
+ "alarm_ravnica": {
+  "len": 1.94
+ },
+ "alarm_avishkar": {
+  "len": 1.7
+ },
+ "amb_canals": {
+  "loop": 23.0
+ },
+ "amb_canyon": {
+  "loop": 9.77417
  }
 }

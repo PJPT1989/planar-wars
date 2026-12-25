@@ -19,6 +19,8 @@ export const KIND = {
   oil: { s: [.10, .26], life: [.35, .65], up: 0, g: 9, col: ['#14100f', '#1f1a1a'], a: .95, add: 0 },
   acid: { s: [.28, .06], life: [.25, .5], up: 0, g: 3, col: ['#8dffb4', '#1fae58'], a: .9, add: .7, glow: 1.6 },
   magic: { s: [.34, .04], life: [.3, .6], up: .2, col: ['#cdeaff', '#4aa0ff'], a: .9, add: 1, glow: 2.4 },
+  aether: { s: [.28, .04], life: [.25, .55], up: .2, col: ['#c8fff6', '#22c8d8'], a: .9, add: 1, glow: 2.4 },
+  zap: { s: [.12, .02], life: [.15, .38], up: 0, g: 5, col: ['#e6f3ff', '#6aa8ff'], a: 1, add: 1, glow: 5 },
   heal: { s: [.16, .05], life: [.6, 1.1], up: 1.3, col: ['#fff2b8', '#8df0a0'], a: 1, add: 1, glow: 2.2 },
   gold: { s: [.07, .03], life: [.25, .5], up: 0, g: 9, col: ['#ffe08a', '#e0a030'], a: 1, add: .6, glow: 2.4 },
   chip: { s: [.09, .07], life: [.3, .55], up: 0, g: 11, col: ['#a8a094', '#7b756c'], a: 1, add: 0 },
@@ -71,10 +73,15 @@ export class Fx {
       s.t += dt;
       const t = Math.min(1, s.t / s.dur);
       P.lerpVectors(s.from, s.to, t); P.y += Math.sin(t * Math.PI) * s.arc;
-      if (s.kind === 'arrow' && arrows < 400) { const d = P.clone().sub(s.last); if (d.lengthSq() > 1e-6) (s.q ||= new THREE.Quaternion()).setFromUnitVectors(F, d.normalize()); M.compose(P, s.q || Q, one); this.arrowMesh.setMatrixAt(arrows++, M); }
+      if ((s.kind === 'arrow' || s.kind === 'bolt') && arrows < 400) { const d = P.clone().sub(s.last); if (d.lengthSq() > 1e-6) (s.q ||= new THREE.Quaternion()).setFromUnitVectors(F, d.normalize()); M.compose(P, s.q || Q, one); this.arrowMesh.setMatrixAt(arrows++, M); }
       if (s.kind === 'oil') this.puff('acid', P.x, P.y, P.z, 2, { spread: .08, size: 1 });
       if (s.kind === 'gorge') { this.puff('acid', P.x, P.y, P.z, 3, { spread: .2, size: 2 }); this.puff('oilsmoke', P.x, P.y, P.z, 1, { size: .7 }); }
       if (s.kind === 'magic') this.puff('magic', P.x, P.y, P.z, 3, { spread: .1 });
+      if (s.kind === 'aether') this.puff('aether', P.x, P.y, P.z, 3, { spread: .1 });
+      if (s.kind === 'bolt') this.puff('zap', P.x, P.y, P.z, 1, { spread: .05 });
+      if (s.kind === 'bullet') for (let k = 0; k < 4; k++) this.puff('aether', s.last.x + (P.x - s.last.x) * k / 4, s.last.y + (P.y - s.last.y) * k / 4, s.last.z + (P.z - s.last.z) * k / 4, 1, { size: .42 });
+      if (s.kind === 'spark') { this.puff('magic', P.x, P.y, P.z, 4, { spread: .2, size: 1.7 }); this.puff('zap', P.x, P.y, P.z, 4, { spread: .3, speed: 2 }); }
+      if (s.kind === 'shell') { this.puff('aether', P.x, P.y, P.z, 3, { spread: .1, size: 1.3 }); this.puff('smoke', P.x, P.y, P.z, 1, { size: .6 }); }
       if (s.kind === 'heal') this.puff('heal', P.x, P.y, P.z, 2, { spread: .12 });
       s.last.copy(P);
       if (t < 1) return true;

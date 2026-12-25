@@ -13,6 +13,22 @@ const STRIDE = { worker: 1.5, infantry: 1.75, spear: 1.75, archer: 1.7, caster: 
 const SCALE = { worker: .95, infantry: 1.05, spear: 1.02, archer: 1, caster: 1.02, champion: 1.42, cavalry: 1.05, siege: 1.05, flyer: 1.0 };
 const SWING = { champion: .95, siege: 1.3, archer: .85, caster: .9, cavalry: .75 };
 const FALLEN = { lie: 5, fade: 1.6 };
+// what the troops are made of decides what flies off them; people and beasts bleed
+const MADE = { avishkar_worker: 'spark', avishkar_cavalry: 'spark', avishkar_siege: 'spark', avishkar_flyer: 'spark', avishkar_champion: 'spark', ravnica_siege: 'spark', ravnica_champion: 'chip' };
+const bleed = (s) => s.race === 'phyrexia' ? 'oil' : MADE[`${s.race}_${s.role}`] || 'blood';
+// what each side shoots; everything not listed is an arrow
+const SHOTS = {
+  dominaria: { caster: 'magic' }, phyrexia: { archer: 'oil', flyer: 'oil', caster: 'magic', siege: 'gorge', tower: 'oil', hall: 'oil' },
+  ravnica: { archer: 'bolt', flyer: 'bolt', tower: 'bolt', hall: 'bolt', caster: 'magic', siege: 'spark' }, avishkar: { archer: 'bullet', flyer: 'bullet', hall: 'bullet', tower: 'aether', caster: 'aether', siege: 'shell' },
+};
+const FLIGHT = { arrow: [30, .14], bolt: [36, .09], bullet: [62, .01], oil: [19, .16], magic: [21, .04], aether: [26, .04], gorge: [16, .34], spark: [30, .10], shell: [21, .30], heal: [13, .1] };   // speed, height of the arc
+const LOOSE = { arrow: ['bow1', 'bow2'], bolt: ['xbow1', 'xbow2'], bullet: ['rifle1', 'rifle2'], oil: ['spit'], magic: ['cast'], aether: ['cast'], gorge: ['fling'], spark: ['sparkgun'], shell: ['cannon'], heal: ['cast'] };
+const MELEE = {
+  dominaria: { infantry: ['sword1', 'sword2', 'sword3'], spear: ['spear1', 'spear2', 'spear3'], cavalry: ['heavy2', 'heavy3', 'spear1'], champion: ['holyblade'], worker: ['spear1', 'spear3'] },
+  phyrexia: { infantry: ['heavy1', 'heavy2', 'sword2'], spear: ['spear1', 'spear2', 'spear3'], cavalry: ['claw1', 'claw2'], champion: ['heavy1', 'heavy2', 'heavy3'], worker: ['claw1', 'claw2'] },
+  ravnica: { infantry: ['heavy1', 'sword1', 'sword3'], spear: ['spear1', 'spear2', 'sword2'], champion: ['stone1', 'stone2'], worker: ['spear1', 'spear3'] },
+  avishkar: { spear: ['spear1', 'spear2', 'spear3'], cavalry: ['heavy2', 'sword1', 'heavy3'], champion: ['brass1', 'brass2'], worker: ['wrench1', 'wrench2'] },
+};
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class View {
@@ -155,7 +171,7 @@ export class View {
       if (e.isBuilding) this.world.addStain(x, z, e.size * CELL * (s.race === 'phyrexia' ? 1.15 : .82), s.race === 'phyrexia', s.race === 'phyrexia' ? .95 : 1);
     }
     const seen = this.canSee(e);
-    if (e.hp < s.hp - .5) { s.flash = 1; if (seen && e.isUnit && Math.random() < .5) this.fx.puff(s.race === 'phyrexia' ? 'oil' : 'blood', x, s.y + 1.2, z, 3, { speed: 1.6 }); }
+    if (e.hp < s.hp - .5) { s.flash = 1; if (seen && e.isUnit && Math.random() < .5) this.fx.puff(bleed(s), x, s.y + 1.2, z, 3, { speed: 1.6 }); }
     s.hp = e.hp; s.flash = Math.max(0, s.flash - dt * 5);
     if (e.atkN !== s.atk) { s.atk = e.atkN; s.swing = 0; s.hitDone = false; if (seen) this.attack(e, s); }
     if (e.isUnit) this.unit(e, s, x, z, dt, seen); else if (e.isBuilding) this.building(e, s, dt, seen); else if (seen) this.deposit(e, s, x, z);
@@ -224,7 +240,7 @@ export class View {
   toil(e, s) {
     const f = .85, X = s.x + Math.sin(s.yaw) * f, Z = s.z + Math.cos(s.yaw) * f;
     if (e.order === GATHER) { const r = this.sim.get(e.target); if (r?.role === 'aether') { this.fx.puff('shard', X, s.y + .8, Z, 4, { speed: 1.6 }); this.audio?.at(pick('crystal1', 'crystal2'), X, Z, .32); } else { this.fx.puff('gold', X, s.y + .7, Z, 3, { speed: 1.9 }); this.fx.puff('chip', X, s.y + .7, Z, 3, { speed: 1.7 }); this.audio?.at(pick('pick1', 'pick2', 'pick3'), X, Z, .4); } } else if (e.order === BUILD) {
-      if (s.race === 'phyrexia') { this.fx.puff('acid', X, s.y + 1, Z, 4, { speed: 1.2, size: .8 }); this.audio?.at(pick('graft1', 'graft2'), X, Z, .4); } else { this.fx.puff('dust', X, s.y + .9, Z, 2, { size: .5 }); this.audio?.at(pick('hammer1', 'hammer2', 'hammer3'), X, Z, .45); }
+      if (s.race === 'phyrexia') { this.fx.puff('acid', X, s.y + 1, Z, 4, { speed: 1.2, size: .8 }); this.audio?.at(pick('graft1', 'graft2'), X, Z, .4); } else { this.fx.puff('dust', X, s.y + .9, Z, 2, { size: .5 }); this.audio?.at(s.race === 'avishkar' ? pick('wrench1', 'wrench2') : pick('hammer1', 'hammer2', 'hammer3'), X, Z, .45); if (s.race === 'avishkar') this.fx.puff('spark', X, s.y + 1, Z, 3, { speed: 1.8 }); }
     }
   }
 
@@ -240,31 +256,40 @@ export class View {
         const p = T();
         if (t.isBuilding) { const d = Math.hypot(e.x - p.x, e.y - p.z) || 1; p.x += (e.x - p.x) / d * t.radius; p.z += (e.y - p.z) / d * t.radius; }
         this.fx.puff('spark', p.x, p.y, p.z, t.race === 'x' ? 0 : 7, { speed: 3.2 }); this.fx.puff('flash', p.x, p.y, p.z, 1, { size: r === 'champion' ? 1.7 : .7 });
-        if (r === 'champion' && !dark) this.fx.puff('heal', p.x, p.y, p.z, 14, { speed: 2.6 });
+        if (r === 'champion' && s.race === 'dominaria') this.fx.puff('heal', p.x, p.y, p.z, 14, { speed: 2.6 });
+        if (r === 'champion' && s.race !== 'dominaria') this.fx.puff('dust', p.x, p.y - .6, p.z, 5, { spread: .4, speed: 1.5 });
         if (t.isBuilding) this.fx.puff('chip', p.x, p.y, p.z, 4, { speed: 2 });
-        const S = { infantry: dark ? ['heavy1', 'heavy2', 'sword2'] : ['sword1', 'sword2', 'sword3'], spear: ['spear1', 'spear2', 'spear3'], cavalry: dark ? ['claw1', 'claw2'] : ['heavy2', 'heavy3', 'spear1'], champion: dark ? ['heavy1', 'heavy2', 'heavy3'] : ['holyblade'], worker: dark ? ['claw1', 'claw2'] : ['spear1', 'spear3'] }[r];
+        const S = MELEE[s.race]?.[r];
         if (S) a?.at(pick(...S), p.x, p.z, r === 'champion' ? .75 : .5);
         if (dark && r === 'champion' && Math.random() < .2) a?.at('roar', p.x, p.z, .6);
+        if (s.race === 'avishkar' && r === 'cavalry' && Math.random() < .3) a?.at('rev', p.x, p.z, .4);
       }, (SWING[r] || .62) * 400);
       return;
     }
     const m = this.batches[`${s.race}_${r}`]?.model, mz = m?.points.muzzle, from = new THREE.Vector3(s.x, s.y + (e.isBuilding ? 5 : 1.6), s.z);
     if (mz) from.set(mz[0], mz[1], mz[2]).multiplyScalar(e.isUnit ? SCALE[r] : 1).applyAxisAngle(UP, e.isUnit ? e.facing : 0).add(new THREE.Vector3(s.x, s.y, s.z));
-    const kind = heal ? 'heal' : r === 'caster' ? 'magic' : r === 'siege' ? 'gorge' : dark ? 'oil' : 'arrow', wait = e.isBuilding ? 0 : { archer: 300, caster: 330, siege: 430, flyer: 260 }[r] || 200;
+    const kind = heal ? 'heal' : SHOTS[s.race]?.[r] || 'arrow', big = r === 'siege', wait = e.isBuilding ? 0 : { archer: 300, caster: 330, siege: 430, flyer: 260 }[r] || 200;
     const n = r === 'hall' || (r === 'tower' && !dark) ? 2 : 1;
     setTimeout(() => {
+      if (kind === 'bullet') this.fx.puff('aether', from.x, from.y, from.z, 4, { speed: 1.2, size: .8 });
+      if (kind === 'shell' || kind === 'spark') { this.fx.puff('flash', from.x, from.y, from.z, 2, { size: 2 }); this.fx.puff(kind === 'shell' ? 'smoke' : 'magic', from.x, from.y, from.z, kind === 'shell' ? 9 : 14, { speed: 1.6 }); }
       for (let i = 0; i < n; i++) {
         const to = T(); if (n > 1) { to.x += rand(-.4, .4); to.z += rand(-.4, .4); }
-        const [v, arc] = { arrow: [30, .14], oil: [19, .16], magic: [21, .04], gorge: [16, .34], heal: [13, .1] }[kind];
+        const [v, arc] = FLIGHT[kind];
         this.fx.shoot(kind, from.clone(), to, v * rand(.95, 1.05), arc, () => {
           if (kind === 'arrow') { this.fx.puff('chip', to.x, to.y, to.z, 2, { speed: 1.5 }); if (!i) a?.at('arrowhit', to.x, to.z, .32); }
+          if (kind === 'bolt') { this.fx.puff('zap', to.x, to.y, to.z, 6, { speed: 2.4 }); if (!i) a?.at('zaphit', to.x, to.z, .3); }
+          if (kind === 'bullet') { this.fx.puff('spark', to.x, to.y, to.z, 5, { speed: 2.6 }); this.fx.puff('aether', to.x, to.y, to.z, 5, { speed: 1.6, size: .7 }); if (!i) a?.at('arrowhit', to.x, to.z, .26); }
+          if (kind === 'aether') { this.fx.puff('aether', to.x, to.y, to.z, 18, { speed: 2.6 }); this.fx.puff('flash', to.x, to.y, to.z, 1, { size: 1.4 }); a?.at('magichit', to.x, to.z, .42); }
+          if (kind === 'spark') { this.fx.puff('zap', to.x, to.y, to.z, 40, { speed: 6, size: 1.6 }); this.fx.puff('magic', to.x, to.y, to.z, 22, { speed: 3.4, size: 2.2 }); this.fx.puff('flash', to.x, to.y, to.z, 2, { size: 4 }); this.fx.puff('bigdust', to.x, to.y - .6, to.z, 4, { spread: .8 }); this.world.addStain(to.x, to.z, 1.7, false, .7); a?.at('sparkboom', to.x, to.z, .8); this.shake(to.x, to.z, .4); }
+          if (kind === 'shell') { this.fx.puff('fire', to.x, to.y, to.z, 16, { speed: 3, size: 1.3 }); this.fx.puff('aether', to.x, to.y, to.z, 14, { speed: 4, size: 1.4 }); this.fx.puff('flash', to.x, to.y, to.z, 2, { size: 4 }); this.fx.puff('bigdust', to.x, to.y - .6, to.z, 6, { spread: .8 }); this.fx.puff('chip', to.x, to.y, to.z, 12, { speed: 4.5, size: 1.4 }); this.world.addStain(to.x, to.z, 1.9, false, .8); a?.at('shell', to.x, to.z, .85); this.shake(to.x, to.z, .5); }
           if (kind === 'oil') { this.fx.puff('acid', to.x, to.y, to.z, 7, { speed: 2 }); this.fx.puff('oil', to.x, to.y, to.z, 4, { speed: 2 }); a?.at('splat', to.x, to.z, .32); }
           if (kind === 'magic') { this.fx.puff('magic', to.x, to.y, to.z, 16, { speed: 2.6 }); this.fx.puff('flash', to.x, to.y, to.z, 1, { size: 1.6 }); a?.at('magichit', to.x, to.z, .42); }
           if (kind === 'heal') { this.fx.puff('heal', to.x, to.y, to.z, 12, { spread: .4, speed: .6 }); a?.at('heal', to.x, to.z, .3); }
           if (kind === 'gorge') { this.fx.puff('acid', to.x, to.y, to.z, 34, { speed: 4.4, size: 2 }); this.fx.puff('bigdust', to.x, to.y - .6, to.z, 6, { spread: .8 }); this.fx.puff('oil', to.x, to.y, to.z, 16, { speed: 4, size: 1.6 }); this.world.addStain(to.x, to.z, 2.2, true, .7); a?.at('boom', to.x, to.z, .85); this.shake(to.x, to.z, .5); }
         });
       }
-      a?.at({ arrow: pick('bow1', 'bow2'), oil: 'spit', magic: 'cast', gorge: 'fling', heal: 'cast' }[kind], s.x, s.z, kind === 'gorge' ? .7 : .4);
+      a?.at(pick(...LOOSE[kind]), s.x, s.z, big ? .7 : .4);
     }, wait);
   }
 
@@ -283,9 +308,10 @@ export class View {
       return;
     }
     this.fallen.push({ ...s, t: 0, yaw: s.yaw + rand(-.4, .4) });
-    this.fx.puff(s.race === 'phyrexia' ? 'oil' : 'blood', x, s.y + 1, z, 9, { speed: 2.4, size: 1.3 });
+    this.fx.puff(bleed(s), x, s.y + 1, z, 9, { speed: 2.4, size: 1.3 });
     const beast = s.race === 'phyrexia' && ['cavalry', 'siege', 'flyer'].includes(role);
-    a?.at(beast ? 'die_beast' : s.race === 'phyrexia' ? pick('die_p1', 'die_p2') : role === 'champion' || role === 'flyer' ? 'die_f' : pick('die_m1', 'die_m2'), x, z, .5);
+    const made = MADE[`${s.race}_${role}`];
+    a?.at(made === 'chip' ? 'crumble' : made && role !== 'cavalry' ? pick('die_a1', 'die_a2') : beast ? 'die_beast' : s.race === 'phyrexia' ? pick('die_p1', 'die_p2') : role === 'champion' || role === 'flyer' ? 'die_f' : pick('die_m1', 'die_m2'), x, z, .5);
     setTimeout(() => a?.at('body', x, z, .4), 520);
   }
 

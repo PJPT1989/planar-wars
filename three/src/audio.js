@@ -4,7 +4,7 @@ import SOUNDS from './sounds.json';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // how soon the same kind of sound may play again (seconds), so a big battle does not turn to mush
-const GAP = { sword: .07, spear: .07, heavy: .08, claw: .08, bow: .06, arrowhit: .08, spit: .08, splat: .09, pick: .1, crystal: .12, hammer: .1, graft: .14, body: .12, die_m: .16, die_p: .2, die_f: .2, die_beast: .4, alarm_dominaria: 8, alarm_phyrexia: 8, holyblade: .15, roar: 3 };
+const GAP = { sword: .07, spear: .07, heavy: .08, claw: .08, bow: .06, arrowhit: .08, spit: .08, splat: .09, pick: .1, crystal: .12, hammer: .1, graft: .14, body: .12, die_m: .16, die_p: .2, die_f: .2, die_beast: .4, alarm_dominaria: 8, alarm_phyrexia: 8, alarm_ravnica: 8, alarm_avishkar: 8, xbow: .06, rifle: .06, zaphit: .08, stone: .15, brass: .15, die_a: .2, wrench: .1, rev: 1.5, holyblade: .15, roar: 3 };
 const BEASTS = ['cavalry', 'siege', 'flyer'];
 
 export class Audio {
@@ -75,11 +75,13 @@ export class Audio {
     })();
   }
 
-  /** Surroundings: birds over the meadow, or Phyrexia's drone where its oil lies. */
+  /** Surroundings: each map its own, or Phyrexia's drone where its oil lies and all over Mirrex. */
   tend() {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, high = 1 - .55 * clamp((this.ear.zoom - 13) / 60), dark = this.dark ? this.dark(this.ear.x, this.ear.z) : 0;
-    this.loop('amb_meadow').setTargetAtTime(this.quiet ? 0 : .5 * high * (1 - dark), t, .5); this.loop('amb_phyrexia').setTargetAtTime(this.quiet ? 0 : .42 * high * dark, t, .5); this.loop('fire').setTargetAtTime(this.quiet ? 0 : this.fire * .7, t, .3);
+    const t = this.ctx.currentTime, high = 1 - .55 * clamp((this.ear.zoom - 13) / 60), dark = this.map === 'mirrex' ? 1 : this.dark ? this.dark(this.ear.x, this.ear.z) : 0;
+    const own = { meadows: 'amb_meadow', canals: 'amb_canals', canyon: 'amb_canyon' }[this.map];
+    for (const n of ['amb_meadow', 'amb_canals', 'amb_canyon']) if (n === own || this.loops[n]) this.loop(n).setTargetAtTime(this.quiet || n !== own ? 0 : .5 * high * (1 - dark), t, .5);
+    this.loop('amb_phyrexia').setTargetAtTime(this.quiet ? 0 : .42 * high * dark, t, .5); this.loop('fire').setTargetAtTime(this.quiet ? 0 : this.fire * .7, t, .3);
     this.fire = Math.max(0, this.fire - .02);
   }
 
