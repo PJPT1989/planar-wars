@@ -37,6 +37,13 @@ MATS = {
     "gun": ("#5a555e", "ribbed", .38, .9, 0), "sinew": ("#7a1f1d", "sinew", .42, 0, 0), "dsinew": ("#571517", "sinew", .45, 0, 0), "bone": ("#d5c6a5", "plain", .55, 0, 0),
     "claw": ("#38323a", "plain", .25, .8, 0), "blade": ("#a9a4a8", "plain", .25, 1, 0), "ichor": ("#3fe07c", "plain", .3, 0, GLOW), "redglow": ("#ff4a30", "plain", .4, 0, GLOW),
     "pteam": ("#ffffff", "porcelain", .35, .1, TEAM), "tglow": ("#ffffff", "plain", .4, 0, TEAMGLOW), "vat": ("#23b866", "plain", .08, 0, GLASS), "slag": ("#3d3431", "rock", .85, 0, 0),
+    # Ravnica
+    "rstone": ("#a79d95", "ashlar", .85, 0, 0), "rdstone": ("#6d6570", "ashlar", .85, 0, 0), "rbrick": ("#8c5a48", "ashlar", .9, 0, 0), "rtrim": ("#d3c8b6", "plain", .78, 0, 0), "slate": ("#5b5166", "shingle", .7, 0, TEAMSOFT),
+    "rcoat": ("#54476a", "cloth", .85, 0, 0), "rdark": ("#2f2836", "cloth", .85, 0, 0), "rleather": ("#4a3038", "leather", .65, 0, 0), "bronze": ("#c08a4c", "plain", .34, 1, 0), "dbronze": ("#7a5630", "plain", .45, 1, 0), "zap": ("#8cc4ff", "plain", .3, 0, GLOW), "golem": ("#8d8790", "rock", .85, 0, 0), "golemd": ("#5f5966", "rock", .85, 0, 0),
+    "gfur": ("#b98a52", "plain", .7, 0, 0), "gfeather": ("#e9dcc2", "plain", .7, 0, 0), "gdark": ("#5d4130", "plain", .75, 0, 0), "beak": ("#e2a83c", "plain", .4, 0, 0), "verdi": ("#5fa595", "plain", .5, .5, 0),
+    # Avishkar
+    "brass": ("#e0ac57", "plain", .28, 1, 0), "dbrass": ("#8d6532", "plain", .42, 1, 0), "coppr": ("#c9713f", "plain", .34, 1, 0), "enamel": ("#1f8f97", "plain", .25, .2, 0), "denamel": ("#17565e", "plain", .3, .2, 0), "marble": ("#ece3d0", "plaster", .6, 0, 0), "tile": ("#2c9aa0", "shingle", .4, 0, TEAMSOFT), "sandst": ("#d9b98a", "ashlar", .85, 0, 0),
+    "aglow": ("#59f0ff", "plain", .3, 0, GLOW), "aglass": ("#3fd6ee", "plain", .08, 0, GLASS), "tire": ("#29241f", "ribbed", .8, 0, 0), "linen": ("#f0e6d0", "cloth", .85, 0, 0), "silk": ("#c04f3a", "cloth", .7, 0, 0), "tan": ("#a9714b", "plain", .6, 0, 0), "bhair": ("#231a17", "plain", .6, 0, 0), "awood": ("#7a4a2a", "planks", .6, 0, 0),
     # nature
     "bark": ("#6e5238", "bark", .95, 0, 0), "boulder": ("#a39d92", "rock", .9, 0, 0), "vein": ("#ffc23c", "plain", .28, 1, 0), "crystal": ("#54c8ff", "plain", .12, 0, GLASS), "crystalg": ("#9fe6ff", "plain", .2, 0, GLOW),
 }
