@@ -96,7 +96,7 @@ function hammer(t, o) { return strike('tool', t, o); }
 
 function fall(style, t, o = {}) {
   const p = stand(style, 0, o), k = key(t, [[0, 0], [.22, .22], [.62, 1], [.72, .95], [.82, 1]]), kn = key(t, [[0, 0], [.3, 1], [.7, .3], [1, .15]]);
-  p.pelvis = [-84 * k, 10 * k, 8 * k, 0, -.80 * k, -.35 * k]; p.torso = [-6 * k + 16 * kn, 14 * k, 0]; p.head = [18 * kn - 8 * k, 22 * k, 0];
+  p.pelvis = [-84 * k, 10 * k, 8 * k, 0, -(o.sink ?? .8) * k, -.35 * k]; p.torso = [-6 * k + 16 * kn, 14 * k, 0]; p.head = [18 * kn - 8 * k, 22 * k, 0];
   p.thighR = [-46 * kn - 4 * k, 0, -10 * k]; p.shinR = [78 * kn, 0, 0]; p.thighL = [-30 * kn - 22 * k, 0, 12 * k]; p.shinL = [70 * kn + 24 * k, 0, 0];
   p.armR = [-60 * kn - 10, 0, -62 * k]; p.foreR = [-46 + 26 * k, 0, 0]; p.aim = 30 - 30 * k; p.armL = [-50 * kn, 0, 66 * k]; p.foreL = [-40 + 24 * k, 0, 0]; p.cape = [-4 * k, 0, 0]; p.wing = [-6 * k, 30 * k];
   return p;
@@ -165,6 +165,15 @@ const cart = {
   attack: (t) => { const c = key(t, [[0, 0], [.28, 1], [.33, 0]]), r = key(t, [[0, 0], [.32, 0], [.37, 1], [.85, 0]]), q = sin(t * 90) * c; return { body: [-3.5 * r, 0, .5 * q, 0, .02 * r, -.2 * r], barrel: [-5 * c - 9 * r + q, 0, 0, 0, 0, -.2 * r], rider: [8 * r, 0, 0], wheelF: [-20 * r, 0, 0], wheelB: [-20 * r, 0, 0] }; },
   die: (t) => { const k = key(t, [[0, 0], [.35, .4], [.7, 1], [.8, .92], [.9, 1]]); return { body: [4 * k, 8 * k, 13 * k, 0, -.26 * k, 0], barrel: [26 * k, 14 * k, 0], rider: [30 * k, 0, 46 * k, .2 * k, -.35 * k, -.2 * k], wheelF: [30 * k, 16 * k, 34 * k, 0, -.05 * k, 0], wheelB: [0, -14 * k, -30 * k, 0, 0, 0] }; },
 };
+/** The aethercycle: leans into its speed and rears up to strike. */
+const cycle = {
+  idle: (t) => { const p = cart.idle(t); p.body = [0, 0, 5, 0, .006 * sin(t * TAU * 4), 0]; return p; },
+  walk: (t) => { const a = t * TAU; return { body: [-1.5 + sin(a), 0, 3 * sin(a), 0, .025 * Math.abs(sin(a * 1.5)), 0], wheelF: [720 * t, 0, 0], wheelB: [720 * t, 0, 0], rider: [16, 0, 0], rhead: [-10, 0, 0] }; },
+  attack: (t) => { const r = key(t, [[0, 0], [.25, 1], [.48, -.35], [1, 0]]); return { body: [-20 * Math.max(0, r), 14 * r, 8 * r, 0, .2 * Math.max(0, r), .25 * Math.max(0, -r)], wheelF: [180 * t, 0, 0], wheelB: [0, 0, 0], rider: [0, 0, 0] }; },
+  die: (t) => { const k = key(t, [[0, 0], [.2, .12], [.6, 1], [.72, .93], [.82, 1]]); return { body: [0, 26 * k, 78 * k, .1 * k, -.38 * k, .5 * k], wheelF: [240 * s01(t), 0, 0], wheelB: [180 * s01(t), 0, 0], rider: [-10 * k, 0, 24 * k, .1 * k, 0, 0], rhead: [0, 0, 20 * k] }; },
+};
+/** Thopters beat both pairs of wings quickly, one after the other. */
+const beat = (p, t, n = 3, amp = 26) => { p.wing = [6 + amp * sin(t * TAU * n), 0]; p.wing2 = [4 + amp * sin(t * TAU * n + 2.4), 0]; return p; };
 const CANNON = { ...cart, work: cart.idle };
 
 // --- who moves how ---
@@ -185,6 +194,9 @@ export const MOVES = {
   phyrexia_flyer: { idle: (t) => hover(t), walk: (t) => glide(t), attack: (t) => swoop(t), work: hover, die: (t) => plunge(t) },
   ravnica_worker: T('tool'), ravnica_infantry: T('sword'), ravnica_spear: T('spear'), ravnica_archer: T('gun', (t) => aim(t)), ravnica_caster: T('staff', (t) => cast(t), { step: 22 }),
   ravnica_champion: T('great', null, { step: 20, swing: .3 }), ravnica_siege: CANNON,
+  avishkar_worker: T('tool', null, { step: 30, sink: .42 }), avishkar_spear: T('spear'), avishkar_archer: T('gun', (t) => aim(t)), avishkar_caster: T('staff', (t) => cast(t), { step: 24 }), avishkar_champion: T('great', null, { step: 20, swing: .3 }), avishkar_siege: CANNON,
+  avishkar_cavalry: { idle: (t) => seat(cycle.idle(t), stand('bars', t)), walk: (t) => seat(cycle.walk(t), stand('bars', t)), attack: (t) => seat(cycle.attack(t), strike('sword', t)), work: cycle.idle, die: (t) => seat(cycle.die(t), fall('sword', t)) },
+  avishkar_flyer: { idle: (t) => beat(hover(t), t), walk: (t) => beat(glide(t), t), attack: (t) => { const p = beat(hover(0), t), r = key(t, [[0, 0], [.22, .4], [.3, 1], [.7, 0]]); p.body = [12 * r, 0, 0, 0, .08 * r, -.18 * r]; return p; }, work: hover, die: (t) => { const p = plunge(t), k = s01(Math.min(1, t * 1.2)); p.body = [20 * k, 120 * k, 40 * k, 0, -.75 * k, 0]; return p; } },
   ravnica_flyer: { idle: (t) => seat(hover(t), stand('gun', t)), walk: (t) => seat(glide(t), stand('gun', 0)), attack: (t) => seat(hover(t), aim(t)), work: hover, die: (t) => seat(plunge(t), fall('gun', t)) },
 };
 
@@ -210,7 +222,7 @@ export function bake(name, bones) {
       if (w) { const s = w[1] === 'R' ? 1 : -1, q = w[2] ? pose.wing2 || [0, 0] : pose.wing || [0, 0]; v = [0, s * -(q[1] || 0), -s * q[0]]; }
       if (typeof v === 'number') v = [v, 0, 0];
       // wheels turn at their own speed: "spinz3" three times as fast, and so on
-      if (!v && !troop) { const q = bone.match(/^([a-z]+?2?)(?:_(\d+))?$/); if (q && pose[q[1]]) { const k = Number(q[2]) || 1; v = /^(spin|back)/.test(q[1]) ? pose[q[1]].map((u) => u * k) : pose[q[1]]; } }
+      if (!v && !troop) { const q = bone.match(/^([a-z]+?2?)(?:_(-?\d+))?$/); if (q && pose[q[1]]) { const k = Number(q[2]) || 1; v = /^(spin|back)/.test(q[1]) ? pose[q[1]].map((u) => u * k) : pose[q[1]]; } }
       const m = mats[b];
       m.identity();
       if (v) {
