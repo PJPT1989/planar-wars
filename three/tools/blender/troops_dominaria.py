@@ -350,8 +350,8 @@ def wing(m, s, n, parent, root, span=1.0, mat="feather", tip="team"):
     for i in range(6):
         t = .06 + i * .125
         L = .62 + .1 * i
-        m.box((X(t), y0 + .09, z0 - L * .5 * span), (.17 * span, .018, L * span), mat, .006, (4 + i, -s * (4 + i * 2), s * 8), (1, 1))
-        m.box((X(t + .03), y0 + .125, z0 - L * .27 * span), (.15 * span, .02, L * .52 * span), mat, .006, (6, -s * (4 + i * 2), s * 8))
+        m.box((X(t), y0 + .09, z0 - L * .5 * span), (.2 * span, .018, L * span), mat, .006, (4 + i, -s * (4 + i * 2), s * 8), (1, 1))
+        m.box((X(t + .03), y0 + .125, z0 - L * .27 * span), (.19 * span, .02, L * .52 * span), mat, .006, (6, -s * (4 + i * 2), s * 8))
     m.bone("wing" + n + "2", "wing" + n, (X(.75), y0 + .15, z0 + .05))
     m.tube([(X(.75), y0 + .15, z0 + .05), (X(1.15), y0 + .13, z0 - .02), (X(1.45), y0 + .08, z0 - .12)], [.045, .035, .015], mat, 6)
     for i in range(7):
@@ -360,9 +360,9 @@ def wing(m, s, n, parent, root, span=1.0, mat="feather", tip="team"):
         a = 10 + i * 9.5
         r = math.radians(a)
         cx, cz = X(t) + s * math.sin(r) * L * .48 * span, z0 - math.cos(r) * L * .48 * span
-        m.box((cx, y0 + .1 - i * .006, cz), (.14 * span, .016, L * span), tip if i > 4 else mat, .006, (3, -s * a, 0))
+        m.box((cx, y0 + .1 - i * .006, cz), (.25 * span, .016, L * span), tip if i > 4 else mat, .006, (3, -s * a, 0))
         if i < 6:
-            m.box((X(t) + s * math.sin(r) * .28 * span, y0 + .135 - i * .006, z0 - math.cos(r) * .28 * span), (.13 * span, .018, .55 * span), mat, .006, (5, -s * a, 0))
+            m.box((X(t) + s * math.sin(r) * .28 * span, y0 + .135 - i * .006, z0 - math.cos(r) * .28 * span), (.2 * span, .018, .55 * span), mat, .006, (5, -s * a, 0))
 
 
 def flyer(m):

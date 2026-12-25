@@ -549,7 +549,7 @@ export class Sim {
       for (const a of arr) if (a.alive) for (const [b, same] of near) for (const o of b) {
         if (o === a || !o.alive || o.flying !== a.flying || (same && o.id < a.id)) continue;
         let dx = a.x - o.x, dy = a.y - o.y;
-        const min = (a.radius + o.radius) * (a.flying ? 0.6 : 0.9);
+        const min = (a.radius + o.radius) * (a.flying ? 0.75 : 1.15);
         if (dx > min || dx < -min || dy > min || dy < -min) continue;
         let d = Math.hypot(dx, dy);
         if (d >= min) continue;

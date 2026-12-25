@@ -25,7 +25,7 @@ vec3 fow(vec3 c, vec3 w){
 const VERT_HEAD = /* glsl */`
 attribute vec4 aMat, aCol; attribute vec3 aInfo; attribute vec2 aUv;
 attribute vec4 iPos, iAnim, iLook;
-uniform highp sampler2D uBones; uniform vec2 uBoneSize; uniform float uTime, uHeight;
+uniform highp sampler2D uBones; uniform vec2 uBoneSize; uniform float uTime, uHeight, uCarry;
 varying vec3 vCol, vWorld, vLocal; varying vec4 vMatr; varying vec2 vUvm; flat varying vec3 vInfo; flat varying vec4 vLook;
 mat4 bones(float row){
   float x = (aInfo.x * 3. + .5) / uBoneSize.x, y = (row + .5) / uBoneSize.y, d = 1. / uBoneSize.x;
@@ -37,6 +37,7 @@ mat3 turn(float a){ float s = sin(a), c = cos(a); return mat3(c, 0., -s, 0., 1.,
 const VERT_POS = /* glsl */`
   mat4 sk = skin(); mat3 yaw = turn(iPos.w);
   vec3 lp = (sk * vec4(position, 1.)).xyz;
+  if (abs(aInfo.x - uCarry) < .5 && iLook.x < 15.5) lp = vec3(0., 1., 0.);      // the load shows only while carrying
   vLocal = lp; vec3 transformed = yaw * (lp * iAnim.w) + iPos.xyz; vWorld = transformed; vLook = iLook; vInfo = aInfo;`;
 
 const FRAG_HEAD = /* glsl */`
@@ -74,11 +75,11 @@ function patch(mat, model, shadow) {
         vec4 da = texture(uDetA, vec3(q, layer)); vec3 dn = texture(uDetN, vec3(q, layer)).xyz;
         vec3 team = uTeams[int(mod(vLook.x, 8.) + .5)], base = vCol; vec3 glow = vec3(0.);
         if (flag == 1.) base = base * team; else if (flag == 4.) base = mix(base, team * .55, .72);
-        else if (flag == 2.) { float f = .82 + .18 * sin(uTime * 2.3 + vWorld.x * 1.7 + vWorld.z); glow = base * 2.6 * f; }
-        else if (flag == 3.) { base = team; glow = team * 2.2 * (.85 + .15 * sin(uTime * 2.)); }
+        else if (flag == 2.) { float f = .82 + .18 * sin(uTime * 2.3 + vWorld.x * 1.7 + vWorld.z); glow = base * base * 1.9 * f + base * .25; }
+        else if (flag == 3.) { base = team; glow = team * 1.5 * (.85 + .15 * sin(uTime * 2.)); }
         else if (flag == 5.) glow = base * (.45 + .35 * vn(vec3(vWorld.xz * 2.2, vWorld.y * 2. - uTime * .7)));
         base *= da.rgb * 2.;
-        if (vLook.x > 7.5) { float shine = smoothstep(.93, 1., sin(vWorld.x * 1.3 + vWorld.y * 2.6 + vWorld.z - uTime * 2.2)); base = mix(base, vec3(1., .82, .42), .10 + .25 * shine); }
+        if (mod(vLook.x, 16.) > 7.5) { float shine = smoothstep(.93, 1., sin(vWorld.x * 1.3 + vWorld.y * 2.6 + vWorld.z - uTime * 2.2)); base = mix(base, vec3(1., .82, .42), .06 + .22 * shine); }
         float ao = vMatr.z; base *= mix(.52, 1., ao); glow *= mix(.6, 1., ao);
         glow += rawEdge * vec3(1., .62, .25) * .5;
         diffuseColor.rgb = mix(base, vec3(1.), clamp(vMatr.w, 0., 1.) * .55); glow += max(vMatr.w, 0.) * vec3(.35, .1, .06);`)
@@ -133,7 +134,7 @@ export class Batch {
 
   reset() { this.n[0] = this.n[1] = 0; }
 
-  /** look: team (+8 for elite), flash, built 0..1, crumbled 0..1. rowB and mix blend two poses. */
+  /** look: team (+8 for elite, +16 when carrying), flash, built 0..1, crumbled 0..1. rowB and mix blend two poses. */
   add(lod, x, y, z, yaw, scale, rowA, rowB, mix, team, flash = 0, built = 1, gone = 0) {
     if (this.n[lod] >= this.max) this.grow(this.max * 2);
     const i = this.n[lod]++ * 4, [p, a, k] = this.data[lod];
@@ -204,7 +205,7 @@ function build(name, buf) {
   const bones = bake(name, info.bones), hi = info.lods[0].hi, building = !/_(worker|infantry|spear|archer|cavalry|siege|flyer|caster|champion)$/.test(name);
   const model = {
     name, lods, info, clips: bones.clips, points: info.points, height: hi[1], hi, lo: info.lods[0].lo,
-    uniforms: { uBones: { value: bones.texture }, uBoneSize: { value: new THREE.Vector2(info.bones.length * 3, bones.rows) }, uHeight: { value: hi[1] }, uTile: { value: building ? 2 : 1 }, uRim: { value: building ? .05 : .22 } },
+    uniforms: { uBones: { value: bones.texture }, uBoneSize: { value: new THREE.Vector2(info.bones.length * 3, bones.rows) }, uHeight: { value: hi[1] }, uTile: { value: building ? 2 : 1 }, uRim: { value: building ? .05 : .22 }, uCarry: { value: info.bones.findIndex((b) => b[0] === 'carry') } },
   };
   model.material = patch(new THREE.MeshStandardMaterial({ envMapIntensity: 1 }), model, false);
   model.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), model, true);

@@ -35,8 +35,8 @@ MATS = {
     # Phyrexia
     "porc": ("#ede6d8", "porcelain", .26, 0, 0), "porcd": ("#c9bda8", "porcelain", .34, 0, 0), "oil": ("#15110f", "plain", .12, .25, 0), "black": ("#29242a", "ribbed", .4, .7, 0),
     "gun": ("#5a555e", "ribbed", .38, .9, 0), "sinew": ("#7a1f1d", "sinew", .42, 0, 0), "dsinew": ("#571517", "sinew", .45, 0, 0), "bone": ("#d5c6a5", "plain", .55, 0, 0),
-    "claw": ("#38323a", "plain", .25, .8, 0), "blade": ("#a9a4a8", "plain", .25, 1, 0), "ichor": ("#58f596", "plain", .3, 0, GLOW), "redglow": ("#ff4a30", "plain", .4, 0, GLOW),
-    "pteam": ("#ffffff", "porcelain", .35, .1, TEAM), "tglow": ("#ffffff", "plain", .4, 0, TEAMGLOW), "vat": ("#3fdc86", "plain", .08, 0, GLASS), "slag": ("#3d3431", "rock", .85, 0, 0),
+    "claw": ("#38323a", "plain", .25, .8, 0), "blade": ("#a9a4a8", "plain", .25, 1, 0), "ichor": ("#3fe07c", "plain", .3, 0, GLOW), "redglow": ("#ff4a30", "plain", .4, 0, GLOW),
+    "pteam": ("#ffffff", "porcelain", .35, .1, TEAM), "tglow": ("#ffffff", "plain", .4, 0, TEAMGLOW), "vat": ("#23b866", "plain", .08, 0, GLASS), "slag": ("#3d3431", "rock", .85, 0, 0),
     # nature
     "bark": ("#6e5238", "bark", .95, 0, 0), "boulder": ("#a39d92", "rock", .9, 0, 0), "vein": ("#ffc23c", "plain", .28, 1, 0), "crystal": ("#54c8ff", "plain", .12, 0, GLASS), "crystalg": ("#9fe6ff", "plain", .2, 0, GLOW),
 }
@@ -65,6 +65,7 @@ class Model:
         self.points = {}         # named spots for effects: smoke, muzzle, ...
         self.rnd = random.Random(seed)
         self.jit = .05
+        self.fine = 0            # split edges longer than this, so shading in corners stays in the corners
         self.stack = []          # moves applied to parts as they are added
 
     # --- bones and placement ---
@@ -98,6 +99,11 @@ class Model:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         if all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True) < 0:
             bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        for _ in range(4 if self.fine else 0):
+            long = [e for e in bm.edges if e.calc_length() > self.fine and len(e.link_faces) == 2]
+            if not long:
+                break
+            bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
         k = self.names.index(mat)
         for f in bm.faces:
             f.material_index = k
@@ -413,7 +419,7 @@ def _pack(me, names, grime):
     if grime:
         k = np.clip(1 - co[:, 1] / 2.2, 0, 1) ** 2 * grime * (co[:, 1] > .02)
         col = col * (1 - k[:, None]) + col * np.array([.55, .46, .34]) * k[:, None]
-    rgba = np.concatenate([np.clip(col, 0, 1) ** (1 / 2.2), np.clip(ao, 0, 1)[:, None]], 1)
+    rgba = np.concatenate([np.clip(col, 0, 1) ** (1 / 2.2), np.clip(ao, .12, 1)[:, None]], 1)
     lo, hi = co.min(0), co.max(0)
     ext = float(max(hi - lo).max()) / 65535 or 1
     rec = np.zeros(len(co), np.dtype([("p", "<u2", 3), ("b", "u1"), ("f", "u1"), ("n", "i1", 3), ("l", "u1"), ("uv", "<i2", 2), ("c", "u1", 4), ("m", "u1", 4)]))
@@ -440,7 +446,7 @@ def _pack(me, names, grime):
     return uniq[order].tobytes() + ib, {"verts": len(uniq), "tris": T, "wide": not small, "lo": [round(float(x), 5) for x in lo], "hi": [round(float(x), 5) for x in hi], "step": ext}
 
 
-def run(models):
+def run(models, fine=0):
     """python3 file.py [name ...] builds the named models, or all."""
     import sys
     pick = sys.argv[1:]
@@ -449,5 +455,6 @@ def run(models):
             continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         m = Model(name, seed=sum(map(ord, name)))
+        m.fine = fine
         kw = fn(m) or {}
         m.save(**kw)

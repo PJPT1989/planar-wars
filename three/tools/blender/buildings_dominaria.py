@@ -490,4 +490,4 @@ def sanctum(m):
 
 BUILDINGS = {"hall": hall, "house": house, "depot": depot, "barracks": barracks, "forge": forge, "tower": tower, "stable": stable, "sanctum": sanctum}
 if __name__ == "__main__":
-    run({"dominaria_" + k: f for k, f in BUILDINGS.items()})
+    run({"dominaria_" + k: f for k, f in BUILDINGS.items()}, fine=.95)
